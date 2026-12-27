@@ -1,0 +1,15 @@
+{
+  "name": "悬壶录 · 中医诊病小游戏",
+  "short_name": "悬壶录",
+  "description": "四诊合参、辨证开方的中医诊病小游戏：52 个病例，看舌答话、自由问诊、按克数开方。",
+  "lang": "zh-CN",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5efe1",
+  "theme_color": "#8a6d3b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

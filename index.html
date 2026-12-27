@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light only">
+<title>悬壶录</title>
+<meta name="description" content="悬壶录 · 中医诊病小游戏：四诊合参、辨证开方，52 个病例。">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#8a6d3b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="悬壶录">
+<style>
+  :root {
+    color-scheme: light only;
+    --paper: #f5efe1;
+    --paper-deep: #ece3d0;
+    --ink: #2c2620;
+    --ink-light: #5a5048;
+    --accent: #8a6d3b;
+    --accent-deep: #6b5226;
+    --red: #9e3b32;
+    --green: #5c7a4d;
+    --border: #d8ccb4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    background:
+      radial-gradient(ellipse at 20% 0%, rgba(255,255,255,.5), transparent 60%),
+      linear-gradient(180deg, var(--paper) 0%, var(--paper-deep) 100%);
+    color: var(--ink);
+    font-family: "KaiTi", "STKaiti", "楷体", "FangSong", "仿宋", "Songti SC", serif;
+    font-size: 16px;
+    line-height: 1.7;
+    padding-bottom: 48px;
+  }
+  /* 宣纸纹理 */
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    pointer-events: none; z-index: 0;
+    background-image:
+      repeating-linear-gradient(0deg, transparent, transparent 38px, rgba(140,120,90,.03) 38px, rgba(140,120,90,.03) 39px),
+      repeating-linear-gradient(90deg, transparent, transparent 38px, rgba(140,120,90,.03) 38px, rgba(140,120,90,.03) 39px);
+  }
+  .container {
+    position: relative; z-index: 1;
+    max-width: 960px; margin: 0 auto; padding: 24px 16px;
+  }
+  .hidden { display: none !important; }
+
+  /* 标题 */
+  .title-bar { text-align: center; margin: 8px 0 28px; }
+  .title-bar h1 {
+    font-size: 42px; letter-spacing: 12px;
+    color: var(--ink); font-weight: normal;
+    text-shadow: 0 1px 0 rgba(255,255,255,.6);
+  }
+  .title-bar .sub { color: var(--ink-light); letter-spacing: 4px; margin-top: 6px; font-size: 15px; }
+
+  /* 卷轴卡片 */
+  .scroll {
+    background: rgba(252, 248, 238, .92);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    box-shadow: 0 4px 18px rgba(80, 60, 30, .12);
+    padding: 26px 28px;
+    position: relative;
+  }
+  .scroll::before, .scroll::after {
+    content: ""; position: absolute; left: -10px; right: -10px; height: 8px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: .35;
+  }
+  .scroll::before { top: 8px; }
+  .scroll::after { bottom: 8px; }
+
+  /* 按钮 */
+  .menu-btn, .option-btn, .role-btn, .back-btn, .primary-btn {
+    display: inline-block;
+    font-family: inherit; font-size: 16px;
+    background: rgba(255,255,255,.7);
+    color: var(--ink);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 22px;
+    cursor: pointer;
+    transition: all .18s ease;
+    letter-spacing: 2px;
+  }
+  .menu-btn:hover, .option-btn:hover, .back-btn:hover {
+    background: #fff; border-color: var(--accent); transform: translateY(-1px);
+  }
+  .menu-btn.primary {
+    background: var(--accent-deep); color: #f8f3e6; border-color: var(--accent-deep);
+  }
+  .menu-btn.primary:hover { background: var(--accent); }
+  .menu-btn.danger { color: var(--red); border-color: rgba(158,59,50,.4); }
+  .menu-btn.danger:hover { background: rgba(158,59,50,.08); }
+  .back-btn { font-size: 14px; padding: 6px 14px; }
+  .exit-case-btn { margin-left: auto; color: var(--red); border-color: rgba(158,59,50,.4); }
+  .exit-case-btn:hover { background: rgba(158,59,50,.08); }
+  .nav-bar { display: flex; justify-content: flex-start; gap: 10px; margin-bottom: 18px; }
+
+  .btn-row { display: flex; justify-content: center; gap: 14px; margin-top: 24px; flex-wrap: wrap; }
+  .btn-row .menu-btn { min-width: 160px; }
+  .disabled, button:disabled { opacity: .45; cursor: not-allowed; transform: none !important; }
+
+  /* 菜单 */
+  #menu-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+  .menu-card {
+    background: rgba(252,248,238,.9); border: 1px solid var(--border);
+    border-radius: 4px; padding: 30px 18px; text-align: center;
+    box-shadow: 0 3px 12px rgba(80,60,30,.1); cursor: pointer;
+    transition: all .2s ease;
+  }
+  .menu-card:hover { border-color: var(--accent); transform: translateY(-3px); box-shadow: 0 6px 18px rgba(80,60,30,.18); }
+  .menu-card .icon { font-size: 40px; margin-bottom: 10px; }
+  .menu-card h3 { font-size: 20px; font-weight: normal; letter-spacing: 4px; }
+  .menu-card p { color: var(--ink-light); font-size: 14px; margin-top: 6px; }
+
+  /* 病例卡片 */
+  #case-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .case-card {
+    background: rgba(252,248,238,.9); border: 1px solid var(--border);
+    border-radius: 4px; padding: 18px; cursor: pointer;
+    transition: all .18s ease; position: relative;
+  }
+  .case-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .case-card.done { opacity: .75; }
+  .case-card h3 { font-weight: normal; font-size: 19px; letter-spacing: 2px; color: var(--accent-deep); }
+  .case-card p { font-size: 14px; color: var(--ink-light); margin-top: 8px; }
+  .case-card p.case-enter { font-size: 12px; color: var(--accent); margin-top: 4px; letter-spacing: 1px; }
+  .case-tag {
+    position: absolute; top: 12px; right: 12px;
+    font-size: 12px; color: var(--ink-light);
+    border: 1px solid var(--border); border-radius: 10px; padding: 1px 10px;
+  }
+  .case-card.done .case-tag { color: var(--green); border-color: rgba(92,122,77,.5); }
+
+  /* 四诊 */
+  .case-header { margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px dashed var(--border); }
+  .case-header h2 { font-size: 26px; font-weight: normal; letter-spacing: 4px; }
+  #patient-info { color: var(--ink-light); font-size: 14px; margin-top: 6px; }
+  #diag-step { text-align: right; color: var(--accent); font-size: 14px; margin-bottom: 10px; }
+  .stage-block {
+    background: rgba(255,255,255,.55); border: 1px solid var(--border);
+    border-radius: 4px; padding: 14px 18px; margin-bottom: 12px;
+  }
+  .stage-block.current { border-color: var(--accent); cursor: pointer; }
+  .stage-block h3 { font-size: 17px; font-weight: normal; color: var(--accent-deep); margin-bottom: 8px; letter-spacing: 2px; }
+  .stage-block ul { list-style: none; }
+  .stage-block li { padding: 5px 0; border-bottom: 1px dotted rgba(180,160,130,.4); font-size: 15px; }
+  .stage-block li:last-child { border-bottom: none; }
+  .tongue-wrap { margin: 12px 0; text-align: center; }
+  .tongue-img {
+    width: 100%; max-width: 320px; height: auto;
+    border-radius: 6px; border: 1px solid var(--border);
+    background: #fff; box-shadow: 0 2px 8px rgba(80,60,30,.1);
+  }
+  /* 切诊 · 交互式把脉 */
+  .pulse-scene { margin-top: 12px; }
+  .pulse-hand-wrap {
+    position: relative; height: 90px; margin: 0 auto 12px; display: flex; justify-content: center;
+    touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none;
+  }
+  .pulse-wrist {
+    position: relative; width: 240px; height: 44px; border-radius: 22px;
+    background: linear-gradient(180deg, #e8d5c0 0%, #c9a882 100%);
+    box-shadow: inset 0 -3px 6px rgba(90,60,30,.25), 0 2px 5px rgba(80,60,30,.15);
+  }
+  .pulse-hand-label {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    font-size: 13px; color: rgba(70,45,25,.7); letter-spacing: 2px;
+    padding: 4px 6px; border-radius: 4px; cursor: pointer;
+  }
+  .pulse-hand-label.active { color: #f8f3e6; background: rgba(158,59,50,.75); }
+  .pulse-hand-label:nth-child(1) { left: 18%; }
+  .pulse-hand-label:nth-child(2) { left: 48%; }
+  .pulse-hand-label:nth-child(3) { left: 78%; }
+  .pulse-finger {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    width: 26px; height: 26px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #f4a0a0, #b8352f);
+    box-shadow: 0 0 10px rgba(184,53,47,.5);
+    transition: top .12s linear, opacity .2s;
+  }
+  @keyframes pulse-beat-kf {
+    0% { transform: translateX(-50%) scale(1); }
+    40% { transform: translateX(-50%) scale(1.22); }
+    100% { transform: translateX(-50%) scale(1); }
+  }
+  .pulse-finger.beat { animation: pulse-beat-kf .5s ease-out; }
+  .pulse-touch-hint {
+    position: absolute; bottom: -16px; left: 0; right: 0; text-align: center;
+    font-size: 12px; color: var(--ink-light); letter-spacing: 1px;
+  }
+  .pulse-canvas { display: block; width: 100%; max-width: 520px; height: 90px; margin: 16px auto 0; background: rgba(255,255,255,.5); border-radius: 6px; border: 1px solid var(--border); }
+  .pulse-slider-row { display: flex; align-items: center; gap: 12px; margin: 12px 0 8px; }
+  .pulse-slider-label { font-size: 14px; color: var(--ink-light); white-space: nowrap; }
+  .pulse-slider-label b { color: var(--accent-deep); }
+  .pulse-slider { flex: 1 1 auto; accent-color: var(--accent-deep); height: 4px; }
+  .pulse-depth-btns { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 8px; }
+  .pulse-depth-main { display: flex; gap: 8px; }
+  .pulse-depth-aux { display: flex; gap: 8px; }
+  .pulse-depth-btn {
+    font-family: inherit; font-size: 14px; padding: 7px 20px; border-radius: 4px;
+    border: 1px solid var(--border); background: #fff; color: var(--ink-light);
+    cursor: pointer; letter-spacing: 1px;
+  }
+  .pulse-depth-btn:hover { border-color: var(--accent); color: var(--accent-deep); }
+  .pulse-depth-btn.active {
+    background: var(--accent-deep); color: #f8f3e6; border-color: var(--accent-deep);
+  }
+  .pulse-depth-btn.stop, .pulse-depth-btn.haptic { font-size: 12px; padding: 4px 12px; }
+  .pulse-depth-btn.stop:hover { border-color: var(--red); color: var(--red); }
+  .pulse-depth-btn.haptic:hover { border-color: var(--accent); color: var(--accent-deep); }
+  .pulse-readout {
+    background: rgba(158,59,50,.05); border-left: 3px solid var(--accent);
+    padding: 8px 14px; margin: 8px 0; border-radius: 4px;
+  }
+  .pulse-read-row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 14px; }
+  .pulse-read-key { color: var(--ink-light); }
+  .pulse-read-val { color: var(--ink); }
+  .pulse-quiz { margin-top: 14px; }
+  .pulse-quiz h4 { font-size: 15px; font-weight: normal; color: var(--accent-deep); margin: 0 0 8px; letter-spacing: 1px; }
+  .pulse-quiz-item { margin-bottom: 14px; }
+  .pulse-quiz-item .q-comp { margin-bottom: 6px; }
+  /* 脉象速查图例 */
+  .pulse-legend {
+    background: rgba(158,59,50,.05); border: 1px solid var(--border);
+    border-radius: 6px; padding: 10px 14px; margin: 10px 0;
+  }
+  .pulse-legend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px 14px; }
+  .pulse-legend-item { display: flex; gap: 8px; align-items: baseline; font-size: 13px; line-height: 1.5; }
+  .pulse-legend-name {
+    flex: 0 0 auto; font-weight: normal; color: #f8f3e6; background: var(--accent-deep);
+    border-radius: 3px; padding: 0 8px; font-size: 13px;
+  }
+  .pulse-legend-desc { color: var(--ink-light); }
+  .qa-q { color: var(--accent-deep); margin-right: 10px; }
+  .qa-a { color: var(--ink-light); }
+  .stage-finish { text-align: center; padding: 18px 0; }
+  .flash { color: var(--accent-deep); font-size: 17px; letter-spacing: 2px; }
+
+  /* 对话式问诊 */
+  .ask-stage { cursor: default; }
+  .ask-tip { color: var(--ink-light); font-size: 14px; margin: 6px 0 12px; }
+  .look-stage { cursor: default; }
+  .look-tip { color: var(--ink-light); font-size: 14px; margin: 6px 0 12px; line-height: 1.7; }
+  .look-feedback { margin-top: 12px; }
+  .ask-status {
+    font-size: 13px; color: var(--accent-deep);
+    background: rgba(138,109,59,.1); border-radius: 4px;
+    padding: 6px 10px; margin-bottom: 12px;
+  }
+  .ask-chat {
+    max-height: 320px; overflow-y: auto;
+    border: 1px solid var(--border); border-radius: 6px;
+    background: rgba(255,255,255,.6); padding: 10px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .ask-chat.readonly { background: rgba(255,255,255,.5); }
+  .ask-msg { display: flex; gap: 8px; align-items: flex-start; }
+  .ask-msg.me { flex-direction: row-reverse; }
+  .ask-who {
+    flex: 0 0 auto; font-size: 12px; color: var(--ink-light);
+    background: rgba(180,160,130,.2); border-radius: 4px;
+    padding: 1px 8px; margin-top: 2px;
+  }
+  .ask-msg.me .ask-who { background: rgba(158,59,50,.14); color: var(--red); }
+  .ask-text {
+    flex: 1 1 auto; font-size: 15px; line-height: 1.6;
+    background: rgba(255,255,255,.75); border-radius: 6px;
+    padding: 6px 12px; word-break: break-word;
+  }
+  .ask-msg.me .ask-text { background: rgba(158,59,50,.1); }
+  .ask-input-row { display: flex; gap: 10px; margin-top: 12px; }
+  .ask-input-row input {
+    flex: 1 1 auto; font-family: inherit; font-size: 15px;
+    padding: 9px 14px; border-radius: 4px;
+    border: 1px solid var(--border); background: #fff;
+    color: var(--ink); outline: none;
+  }
+  .ask-input-row input:focus { border-color: var(--accent); }
+  .ask-send {
+    flex: 0 0 auto; font-family: inherit; font-size: 15px;
+    padding: 9px 18px; border-radius: 4px;
+    background: var(--accent-deep); color: #f8f3e6;
+    border: 1px solid var(--accent-deep); cursor: pointer;
+    letter-spacing: 2px;
+  }
+  .ask-send:hover { background: var(--accent); }
+
+  /* 四诊选项卡 */
+  .diag-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .diag-tab {
+    font-family: inherit; font-size: 14px; padding: 7px 18px; border-radius: 4px;
+    border: 1px solid var(--border); background: #fff; color: var(--ink-light);
+    cursor: pointer; letter-spacing: 1px;
+  }
+  .diag-tab:hover { border-color: var(--accent); color: var(--accent-deep); }
+  .diag-tab.active {
+    background: var(--accent-deep); color: #f8f3e6; border-color: var(--accent-deep);
+  }
+
+  /* 脉诊引导 */
+  .pulse-guide { background: rgba(158,59,50,.06); border-left: 3px solid var(--accent); padding: 10px 14px; margin: 10px 0; }
+  .pulse-guide p { margin: 4px 0; font-size: 14px; line-height: 1.7; }
+
+  /* 已问问题折叠 */
+  .asked-details { margin-top: 10px; font-size: 14px; color: var(--ink-light); }
+  .asked-details summary {
+    cursor: pointer; padding: 5px 0; color: var(--accent-deep); letter-spacing: 1px;
+  }
+  .asked-details ul { margin: 6px 0 0 18px; padding: 0; }
+  .asked-details li { margin: 3px 0; }
+
+  /* 问诊引导快捷提示 */
+  .ask-guide { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .guide-title { font-size: 13px; color: var(--ink-light); }
+  .guide-chip {
+    font-family: inherit; font-size: 13px; padding: 5px 12px; border-radius: 20px;
+    border: 1px solid var(--border); background: #fff; color: var(--ink-light);
+    cursor: pointer;
+  }
+  .guide-chip:hover { border-color: var(--accent); color: var(--accent-deep); background: rgba(158,59,50,.06); }
+
+
+  /* 辨证 */
+  .option-group { margin: 18px 0; }
+  .option-group h3 { font-size: 17px; font-weight: normal; color: var(--accent-deep); margin-bottom: 10px; letter-spacing: 2px; }
+  #syn-options, #method-options { display: flex; flex-wrap: wrap; gap: 12px; }
+  .option-btn.selected {
+    background: var(--accent-deep); color: #f8f3e6;
+    border-color: var(--accent-deep);
+  }
+  #syn-tip { color: var(--ink-light); font-size: 15px; margin-bottom: 8px; }
+
+  /* 开方 */
+  .rx-selected-group {
+    position: sticky; top: 0; z-index: 6;
+    background: var(--paper);
+    border-radius: 4px;
+    box-shadow: 0 2px 10px rgba(80,60,30,.08);
+    padding-top: 6px;
+  }
+  .rx-count { font-size: 13px; color: var(--ink-light); letter-spacing: 0; margin-left: 6px; }
+  .prescription-selected {
+    background: rgba(255,255,255,.55); border: 1px dashed var(--border);
+    border-radius: 4px; padding: 10px 12px; margin-bottom: 12px; min-height: 40px;
+    max-height: 34vh; overflow-y: auto;
+  }
+  .prescription-row {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 6px 2px; border-bottom: 1px dotted rgba(180,160,130,.4);
+  }
+  .prescription-row:last-child { border-bottom: none; }
+  .prescription-herb-info b { font-size: 17px; }
+  .dose-group { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+  .dose-input {
+    width: 76px; font-family: inherit; font-size: 15px; padding: 4px 8px;
+    border: 1px solid var(--border); border-radius: 4px;
+    background: #fff; color: var(--ink); text-align: right; outline: none;
+  }
+  .dose-input:focus { border-color: var(--accent); }
+  .dose-group .dose-unit { font-size: 14px; color: var(--ink-light); }
+  .remove-btn {
+    border: none; background: none; color: var(--red); cursor: pointer;
+    font-family: inherit; font-size: 14px; padding: 4px 8px;
+  }
+  .remove-btn:hover { text-decoration: underline; }
+  .empty-tip { color: var(--ink-light); text-align: center; padding: 12px 0; }
+
+  .herb-filter { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  #herb-search {
+    font-family: inherit; font-size: 15px; padding: 8px 12px;
+    border: 1px solid var(--border); border-radius: 4px;
+    background: #fff; color: var(--ink); outline: none;
+  }
+  #herb-search:focus { border-color: var(--accent); }
+  .herb-letters { display: flex; flex-wrap: wrap; gap: 6px; }
+  .herb-letter {
+    font-family: inherit; font-size: 13px; padding: 4px 10px;
+    border: 1px solid var(--border); border-radius: 12px;
+    background: rgba(255,255,255,.7); color: var(--ink-light);
+    cursor: pointer; letter-spacing: 0;
+  }
+  .herb-letter:hover { border-color: var(--accent); }
+  .herb-letter.active { background: var(--accent-deep); border-color: var(--accent-deep); color: #f8f3e6; }
+  #herb-pool { display: flex; flex-wrap: wrap; gap: 7px; }
+  .herb-chip-btn {
+    font-family: inherit; font-size: 15px; line-height: 1.2;
+    padding: 7px 11px; border-radius: 4px;
+    border: 1px solid var(--border); background: rgba(255,255,255,.75);
+    color: var(--ink); cursor: pointer; letter-spacing: 1px;
+    transition: all .12s ease;
+  }
+  .herb-chip-btn:hover { border-color: var(--accent); background: #fff; }
+  .herb-chip-btn.used { background: var(--accent-deep); color: #f8f3e6; border-color: var(--accent-deep); }
+  .rx-confirm-row {
+    position: sticky; bottom: 6px; z-index: 5;
+    background: var(--paper); padding: 8px 0 4px; margin-top: 10px;
+    box-shadow: 0 -4px 10px rgba(245,239,225,.9);
+  }
+  .hint { color: var(--ink-light); font-size: 14px; }
+
+  /* 结算 */
+  #result-summary { text-align: center; padding: 16px 0; border-bottom: 1px dashed var(--border); margin-bottom: 18px; }
+  .grade {
+    display: inline-block; font-size: 30px; letter-spacing: 10px;
+    color: var(--accent-deep); border: 1px solid var(--accent);
+    border-radius: 4px; padding: 4px 20px 4px 30px; margin-bottom: 10px;
+  }
+  .score-big { font-size: 44px; color: var(--ink); }
+  .score-big span { font-size: 16px; color: var(--ink-light); margin-left: 6px; }
+  .score-break { color: var(--ink-light); font-size: 14px; margin-top: 4px; }
+  .feedback {
+    border: 1px solid var(--border); border-left: 4px solid;
+    border-radius: 4px; padding: 12px 16px; margin-bottom: 12px;
+    background: rgba(255,255,255,.5);
+  }
+  .feedback.ok { border-left-color: var(--green); }
+  .feedback.bad { border-left-color: var(--red); }
+  .feedback-title { font-size: 15px; color: var(--accent-deep); margin-bottom: 4px; }
+  .feedback-body { font-size: 15px; }
+  .feedback .correct { color: var(--green); font-size: 14px; }
+  .feedback-msg { color: var(--ink-light); font-size: 14px; margin-top: 4px; }
+  .compare-list { margin: 8px 0 16px; }
+  .compare-row {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 7px 4px; border-bottom: 1px dotted rgba(180,160,130,.4); font-size: 15px;
+  }
+  .compare-row.extra { color: var(--red); }
+  .role-badge {
+    width: 26px; height: 26px; line-height: 26px; text-align: center;
+    border-radius: 3px; font-size: 14px; color: #f8f3e6; flex-shrink: 0;
+  }
+  .role-badge.jun { background: #9e3b32; }
+  .role-badge.chen { background: #8a6d3b; }
+  .role-badge.zuo { background: #5c7a4d; }
+  .role-badge.shi { background: #4a6a8a; }
+  .ok-tag { color: var(--green); font-size: 14px; }
+  .miss-tag { color: var(--red); font-size: 14px; }
+  .role-arrow { color: var(--ink-light); font-size: 14px; }
+  .result-section { margin-top: 18px; }
+  .result-section h3 { font-size: 16px; font-weight: normal; color: var(--accent-deep); margin-bottom: 8px; }
+  .result-section p { font-size: 15px; }
+
+  /* 药库 */
+  .library-section { margin-bottom: 28px; }
+  .library-section h2 { font-size: 22px; font-weight: normal; color: var(--accent-deep); letter-spacing: 4px; margin-bottom: 12px; border-left: 4px solid var(--accent); padding-left: 12px; }
+  .library-block { background: rgba(255,255,255,.5); border: 1px solid var(--border); border-radius: 4px; padding: 12px 16px; margin-bottom: 10px; }
+  .library-block h3 { font-size: 16px; font-weight: normal; color: var(--accent-deep); }
+  .library-block p { font-size: 14px; color: var(--ink-light); margin-top: 4px; }
+  .library-table { overflow-x: auto; margin-top: 10px; }
+  .library-table table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  .library-table th, .library-table td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; }
+  .library-table th { background: rgba(138,109,59,.12); color: var(--accent-deep); font-weight: normal; }
+
+  /* 方歌记忆 */
+  .mn-toolbar { text-align: center; margin-bottom: 18px; }
+  .mn-list { display: grid; gap: 14px; }
+  .mn-card {
+    background: rgba(255,255,255,.65); border: 1px solid var(--border);
+    border-radius: 4px; padding: 16px 18px;
+  }
+  .mn-card h3 { font-size: 18px; font-weight: normal; color: var(--accent-deep); letter-spacing: 2px; margin-bottom: 2px; }
+  .mn-src { font-size: 13px; color: var(--ink-light); margin-bottom: 10px; }
+  .mn-block { margin-bottom: 10px; }
+  .mn-block h4 { font-size: 14px; font-weight: normal; color: var(--accent); margin-bottom: 4px; letter-spacing: 1px; }
+  .mn-song { font-size: 15px; line-height: 1.8; color: var(--ink); background: rgba(138,109,59,.08); border-radius: 4px; padding: 8px 12px; }
+  .mn-tip { font-size: 14px; line-height: 1.7; color: var(--ink-light); }
+  .mn-comp { font-size: 13px; color: var(--ink-light); margin-bottom: 8px; }
+  .mn-quiz { background: rgba(138,109,59,.12); border: 1px dashed var(--border); border-radius: 6px; padding: 18px; margin-bottom: 16px; }
+  .mn-quiz h3 { font-size: 18px; font-weight: normal; color: var(--accent-deep); margin-bottom: 10px; }
+  .mn-quiz .q-comp { font-size: 15px; color: var(--ink); margin: 8px 0 14px; }
+  .mn-quiz .opt-list { display: flex; flex-direction: column; gap: 10px; }
+  .mn-opt {
+    display: block; width: 100%; text-align: left;
+    font-family: inherit; font-size: 15px;
+    padding: 10px 14px; border-radius: 4px;
+    border: 1px solid var(--border); background: rgba(255,255,255,.7);
+    cursor: pointer; color: var(--ink);
+  }
+  .mn-opt:hover { border-color: var(--accent); }
+  .mn-opt.correct { background: rgba(92,122,77,.18); border-color: var(--green); color: var(--green); }
+  .mn-opt.wrong { background: rgba(158,59,50,.14); border-color: var(--red); color: var(--red); }
+  .mn-quiz-note { font-size: 14px; color: var(--ink-light); margin-top: 12px; line-height: 1.7; }
+  .mn-quiz-note.ok { color: var(--green); }
+  .mn-quiz-note.bad { color: var(--red); }
+
+  /* 方剂组成小测：自己从药池选药（无选项） */
+  .mn-selected {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    min-height: 42px; padding: 8px 10px; margin-bottom: 10px;
+    border: 1px dashed var(--border); border-radius: 4px;
+    background: rgba(255,255,255,.55);
+  }
+  .mn-empty-tip { font-size: 14px; color: var(--ink-light); }
+  .mn-picked-chip {
+    font-family: inherit; font-size: 14px; padding: 5px 10px; border-radius: 4px;
+    border: 1px solid var(--accent-deep); background: var(--accent-deep); color: #f8f3e6;
+    cursor: pointer; letter-spacing: 1px;
+  }
+  .mn-picked-chip:hover { background: var(--accent); }
+  .mn-picked-chip.ok { background: rgba(92,122,77,.2); border-color: var(--green); color: var(--green); cursor: default; }
+  .mn-picked-chip.bad { background: rgba(158,59,50,.15); border-color: var(--red); color: var(--red); cursor: default; }
+  .mn-filter { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .mn-search {
+    font-family: inherit; font-size: 15px; padding: 8px 12px;
+    border: 1px solid var(--border); border-radius: 4px;
+    background: #fff; color: var(--ink); outline: none;
+  }
+  .mn-search:focus { border-color: var(--accent); }
+  .mn-herb-pool {
+    display: flex; flex-wrap: wrap; gap: 7px;
+    max-height: 44vh; overflow-y: auto;
+    padding: 10px; border: 1px solid var(--border); border-radius: 4px;
+    background: rgba(255,255,255,.4);
+  }
+  .mn-herb-pool .herb-chip-btn:disabled { opacity: 1; cursor: default; }
+  .mn-herb-pool .herb-chip-btn.used { background: var(--accent-deep); color: #f8f3e6; border-color: var(--accent-deep); }
+  .mn-herb-pool .herb-chip-btn.correct { background: rgba(92,122,77,.22); border-color: var(--green); color: var(--green); font-weight: bold; }
+  .mn-herb-pool .herb-chip-btn.missed { background: rgba(92,122,77,.06); border: 1px dashed var(--green); color: var(--green); }
+  .mn-herb-pool .herb-chip-btn.wrong { background: rgba(158,59,50,.16); border-color: var(--red); color: var(--red); text-decoration: line-through; }
+  .mn-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .mn-again-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+  /* 一案多方 */
+  .alt-formula-box {
+    background: rgba(138,109,59,.08); border: 1px solid var(--border); border-left: 4px solid var(--accent);
+    border-radius: 4px; padding: 10px 14px; margin: 0 0 14px; font-size: 14px; line-height: 1.75;
+  }
+  .alt-formula-title { color: var(--accent-deep); letter-spacing: 1px; margin-bottom: 4px; }
+  .alt-formula-box p { margin: 2px 0; color: var(--ink-light); }
+  .alt-formula-box b { color: var(--ink); font-weight: normal; }
+
+  /* 方子加味 */
+  .add-status { font-size: 13px; color: var(--accent-deep); text-align: right; margin-bottom: 10px; letter-spacing: 1px; }
+  .add-card { background: rgba(255,255,255,.65); border: 1px solid var(--border); border-radius: 4px; padding: 20px 22px; }
+  .add-card h3 { font-size: 20px; font-weight: normal; color: var(--accent-deep); letter-spacing: 2px; margin-bottom: 12px; }
+  .add-base { font-size: 14px; line-height: 1.8; color: var(--ink); background: rgba(138,109,59,.08); border-radius: 4px; padding: 10px 12px; margin-bottom: 12px; }
+  .add-scene { font-size: 15px; line-height: 1.8; color: var(--ink); margin-bottom: 14px; }
+  .add-prompt { font-size: 14px; color: var(--ink-light); margin-bottom: 8px; }
+  .add-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
+  .herb-chip {
+    font-family: inherit; font-size: 16px; padding: 9px 18px;
+    border: 1px solid var(--border); border-radius: 4px;
+    background: rgba(255,255,255,.8); color: var(--ink);
+    cursor: pointer; letter-spacing: 1px; transition: all .15s ease;
+  }
+  .herb-chip:hover { border-color: var(--accent); }
+  .herb-chip.selected { background: var(--accent-deep); color: #f8f3e6; border-color: var(--accent-deep); }
+  .herb-chip.correct { background: rgba(92,122,77,.2); border-color: var(--green); color: var(--green); font-weight: bold; }
+  .herb-chip.wrong { background: rgba(158,59,50,.15); border-color: var(--red); color: var(--red); }
+  .add-feedback { margin-top: 14px; border: 1px solid var(--border); border-left: 4px solid; border-radius: 4px; padding: 12px 16px; background: rgba(255,255,255,.6); font-size: 15px; line-height: 1.8; }
+  .add-feedback.ok { border-left-color: var(--green); }
+  .add-feedback.bad { border-left-color: var(--red); }
+  .add-result { font-size: 16px; margin-bottom: 4px; }
+  .add-feedback.ok .add-result { color: var(--green); }
+  .add-feedback.bad .add-result { color: var(--red); }
+  .add-explain { margin-top: 8px; color: var(--ink-light); font-size: 14px; line-height: 1.7; }
+
+  /* 中药考察 */
+  .he-toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; justify-content: center; }
+  .he-tab {
+    font-family: inherit; font-size: 15px; padding: 8px 18px;
+    border: 1px solid var(--border); border-radius: 4px;
+    background: rgba(255,255,255,.75); color: var(--ink);
+    cursor: pointer; letter-spacing: 1px; transition: all .15s ease;
+  }
+  .he-tab:hover { border-color: var(--accent); }
+  .he-tab.active { background: var(--accent-deep); color: #f8f3e6; border-color: var(--accent-deep); }
+  .he-intro { font-size: 14px; color: var(--ink-light); line-height: 1.8; margin-bottom: 14px; }
+  .he-count { font-size: 13px; color: var(--ink-light); margin-bottom: 10px; }
+  .he-herb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .he-herb-card { background: rgba(255,255,255,.65); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; }
+  .he-herb-card h4 { font-size: 16px; font-weight: normal; color: var(--accent-deep); margin-bottom: 4px; }
+  .he-herb-card p { font-size: 13px; color: var(--ink-light); line-height: 1.6; }
+  .he-herb-card p b { color: var(--ink); font-weight: normal; }
+  .he-table { overflow-x: auto; }
+  .he-table table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  .he-table th, .he-table td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; vertical-align: top; line-height: 1.6; }
+  .he-table th { background: rgba(138,109,59,.12); color: var(--accent-deep); font-weight: normal; white-space: nowrap; }
+  .he-table td:first-child { white-space: nowrap; color: var(--accent-deep); }
+
+  /* 识药 · 图片识别 */
+  .herb-identify-card { background: rgba(255,255,255,.7); border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-bottom: 12px; }
+  .herb-identify-img { display: block; width: 100%; max-width: 300px; height: auto; margin: 0 auto; border-radius: 4px; background: rgba(255,255,255,.6); }
+  .herb-identify-label { text-align: center; margin: 8px 0; font-size: 15px; color: var(--accent-deep); min-height: 22px; }
+  .herb-identify-label.correct { color: #2e7d32; font-weight: normal; }
+  .herb-identify-label.wrong { color: #c0392b; font-weight: normal; }
+  .herb-identify-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .herb-identify-note { font-size: 13px; color: var(--ink-light); line-height: 1.6; margin-top: 8px; text-align: center; }
+
+  /* 看药物 · 纯资料展示 */
+  .herb-view-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 10px; }
+  .herb-view-card { background: rgba(255,255,255,.7); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-size: 14px; line-height: 1.6; text-align: center; }
+  .herb-view-img-wrap { width: 100%; max-width: 180px; margin: 0 auto 8px; }
+  .herb-view-img { display: block; width: 100%; height: auto; border-radius: 4px; background: rgba(255,255,255,.6); }
+  .herb-view-card h4 { margin: 0 0 6px; font-size: 16px; color: var(--accent-deep); font-weight: normal; }
+  .herb-view-card b { color: var(--accent-deep); }
+
+
+
+
+  /* 提示条 */
+  #toast {
+    position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%) translateY(20px);
+    background: rgba(44,38,32,.92); color: #f8f3e6;
+    padding: 10px 24px; border-radius: 4px; font-size: 15px;
+    opacity: 0; pointer-events: none; transition: all .25s ease; z-index: 99;
+    letter-spacing: 1px;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 640px) {
+    .title-bar h1 { font-size: 30px; letter-spacing: 8px; }
+    .container { padding: 14px 10px; }
+    .scroll { padding: 18px 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- 主菜单 -->
+  <section id="menu-screen" class="screen">
+    <div class="title-bar">
+      <h1>悬壶录</h1>
+      <div class="sub">望闻问切 · 理法方药 · 一方一世界</div>
+    </div>
+    <div class="scroll">
+      <div id="menu-cards"></div>
+    </div>
+  </section>
+
+  <!-- 病例选择 -->
+  <section id="cases-screen" class="screen hidden">
+    <div class="nav-bar"><button id="cases-back" class="back-btn">← 返回</button><button id="exit-case-btn-cases" class="back-btn exit-case-btn hidden">退出当前案例</button></div>
+    <div class="title-bar">
+      <h1 style="font-size:30px;letter-spacing:6px;">择 案</h1>
+    </div>
+    <div class="scroll">
+      <p style="color:var(--ink-light);font-size:14px;margin-bottom:14px;">悬壶济世，先择一案。点击病例卡片，开始四诊。</p>
+      <div id="case-list"></div>
+    </div>
+  </section>
+
+  <!-- 四诊 -->
+  <section id="diagnose-screen" class="screen hidden">
+    <div class="nav-bar"><button id="menu-back2" class="back-btn hidden">← 返回</button><button id="exit-case-btn" class="back-btn exit-case-btn">退出案例</button></div>
+    <div class="scroll">
+      <div class="case-header">
+        <h2 id="case-title"></h2>
+        <div id="patient-info"></div>
+      </div>
+      <div id="diag-step" style="text-align:right;color:var(--accent);font-size:14px;margin-bottom:10px;"></div>
+      <div id="four-diag-content"></div>
+      <div class="btn-row">
+        <button id="diag-next" class="menu-btn primary">记录本诊，进入下一诊</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 辨证 -->
+  <section id="syndromes-screen" class="screen hidden">
+    <div class="nav-bar"><button id="syn-back" class="back-btn">← 返回四诊</button><button id="exit-case-btn-syn" class="back-btn exit-case-btn">退出案例</button></div>
+    <div class="scroll">
+      <div class="case-header">
+        <h2 id="syn-title"></h2>
+      </div>
+      <p id="syn-tip"></p>
+      <div class="option-group">
+        <h3>一、辨病（中医病名）</h3>
+        <div class="ask-input-row">
+          <input id="disease-input" type="text" placeholder="写出你辨出的病名，如：感冒、咳嗽、胃脘痛……" autocomplete="off" maxlength="40">
+        </div>
+      </div>
+      <div class="option-group">
+        <h3>二、辨证型</h3>
+        <div class="ask-input-row">
+          <input id="syn-input" type="text" placeholder="写出你辨出的证型，如：风寒束表、肝郁脾虚……" autocomplete="off" maxlength="40">
+        </div>
+      </div>
+      <div class="option-group">
+        <h3>三、立治法</h3>
+        <div class="ask-input-row">
+          <input id="method-input" type="text" placeholder="写出对应治法，如：辛温解表、疏肝健脾……" autocomplete="off" maxlength="60">
+        </div>
+      </div>
+      <div id="syn-feedback"></div>
+      <div class="btn-row">
+        <button id="syn-confirm" class="menu-btn primary" disabled>辨证已明，去开方</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 开方 -->
+  <section id="prescription-screen" class="screen hidden">
+    <div class="nav-bar"><button id="prescription-back" class="back-btn">← 返回辨证</button><button id="exit-case-btn-rx" class="back-btn exit-case-btn">退出案例</button></div>
+    <div class="scroll">
+      <div class="case-header">
+        <h2 id="prescription-title"></h2>
+      </div>
+      <p id="prescription-tip"></p>
+      <div class="option-group">
+        <h3>一、先定方剂（手写方名）</h3>
+        <div class="ask-input-row">
+          <input id="formula-input" type="text" placeholder="写出要使用的方剂，如：麻黄汤" autocomplete="off" maxlength="60">
+          <button id="formula-confirm" class="ask-send">确定方剂</button>
+        </div>
+        <div id="formula-feedback"></div>
+      </div>
+      <div id="prescription-herb-area" class="hidden">
+        <div class="option-group rx-selected-group">
+          <h3>二、方 中 之 药 <span id="rx-count" class="rx-count"></span></h3>
+          <div id="prescription-selected"></div>
+        </div>
+        <div class="option-group">
+          <h3>药 池（按拼音字母排列，点药名选入 / 移出；多选符合本证的药也可以）</h3>
+          <div class="herb-filter">
+            <input id="herb-search" type="text" placeholder="搜索药名，如：黄芪" autocomplete="off">
+            <div id="herb-letters" class="herb-letters"></div>
+          </div>
+          <div id="herb-pool"></div>
+        </div>
+        <div class="btn-row rx-confirm-row">
+          <button id="prescription-confirm" class="menu-btn primary" disabled>方成，看疗效</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 结算 -->
+  <section id="result-screen" class="screen hidden">
+    <div class="nav-bar"><button id="exit-case-btn-result" class="back-btn exit-case-btn">退出案例</button></div>
+    <div class="scroll">
+      <div class="case-header">
+        <h2 id="result-title"></h2>
+      </div>
+      <div id="result-summary"></div>
+      <div class="result-section" id="result-syndromes"></div>
+      <div class="result-section" id="result-prescription"></div>
+      <div class="result-section" id="result-explanation"></div>
+      <div class="btn-row">
+        <button id="result-next" class="menu-btn primary">返回病例列表</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 医理药库 -->
+  <section id="library-screen" class="screen hidden">
+    <div class="nav-bar"><button id="library-back" class="back-btn">← 返回</button></div>
+    <div class="title-bar">
+      <h1 style="font-size:30px;letter-spacing:6px;">医 理 药 库</h1>
+    </div>
+    <div class="scroll">
+      <div id="library-content"></div>
+    </div>
+  </section>
+
+  <!-- 方歌记忆 -->
+  <section id="mnemonics-screen" class="screen hidden">
+    <div class="nav-bar"><button id="mn-back" class="back-btn">← 返回</button></div>
+    <div class="title-bar">
+      <h1 style="font-size:30px;letter-spacing:6px;">方 歌 记 忆</h1>
+      <div class="sub">方歌口诀 + 趣味联想，背方不再难</div>
+    </div>
+    <div class="scroll">
+      <div class="mn-toolbar">
+        <button id="mn-quiz" class="menu-btn primary">开始趣味记忆小测</button>
+      </div>
+      <div id="mnemonics-content"></div>
+    </div>
+  </section>
+
+  <!-- 方子加味 -->
+  <section id="additions-screen" class="screen hidden">
+    <div class="nav-bar"><button id="add-back" class="back-btn">← 返回</button></div>
+    <div class="title-bar">
+      <h1 style="font-size:30px;letter-spacing:6px;">方 子 加 味</h1>
+      <div class="sub">已知方证，随证加药——加一味还是多味？</div>
+    </div>
+    <div class="scroll">
+      <div id="additions-content"></div>
+    </div>
+  </section>
+
+  <!-- 中药考察 -->
+  <section id="herbexam-screen" class="screen hidden">
+    <div class="nav-bar"><button id="herbexam-back" class="back-btn">← 返回</button></div>
+    <div class="title-bar">
+      <h1 style="font-size:30px;letter-spacing:6px;">中 药 考 察</h1>
+      <div class="sub">性味归经 · 引经报使 · 常用中药</div>
+    </div>
+    <div class="scroll">
+      <div id="herbexam-content"></div>
+    </div>
+  </section>
+
+  <!-- 针灸取穴 -->
+  <section id="acu-screen" class="screen hidden">
+    <div class="nav-bar"><button id="acu-back" class="back-btn">← 返回</button></div>
+    <div class="title-bar">
+      <h1 style="font-size:30px;letter-spacing:6px;">针 灸 取 穴</h1>
+      <div class="sub">经络所过 · 主治所及 · 辨证取穴</div>
+    </div>
+    <div class="scroll">
+      <div id="acu-content"></div>
+    </div>
+  </section>
+
+</div>
+<div id="toast"></div>
+<script src="cases.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
