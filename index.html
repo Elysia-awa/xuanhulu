@@ -579,6 +579,21 @@
   .he-tab.active { background: var(--accent-deep); color: #f8f3e6; border-color: var(--accent-deep); }
   .he-intro { font-size: 14px; color: var(--ink-light); line-height: 1.8; margin-bottom: 14px; }
   .he-count { font-size: 13px; color: var(--ink-light); margin-bottom: 10px; }
+  .he-search { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .he-search-input {
+    flex: 1; font-family: inherit; font-size: 14px; padding: 8px 12px;
+    border: 1px solid var(--border); border-radius: 4px;
+    background: rgba(255,255,255,.85); color: var(--ink); outline: none;
+    transition: border-color .15s ease;
+  }
+  .he-search-input:focus { border-color: var(--accent); }
+  .he-search-clear {
+    font-family: inherit; font-size: 13px; padding: 7px 12px; white-space: nowrap;
+    border: 1px solid var(--border); border-radius: 4px;
+    background: rgba(255,255,255,.75); color: var(--ink-light); cursor: pointer;
+    transition: all .15s ease;
+  }
+  .he-search-clear:hover { border-color: var(--accent); color: var(--accent-deep); }
   .he-herb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
   .he-herb-card { background: rgba(255,255,255,.65); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; }
   .he-herb-card h4 { font-size: 16px; font-weight: normal; color: var(--accent-deep); margin-bottom: 4px; }

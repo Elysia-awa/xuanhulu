@@ -2024,6 +2024,7 @@ const state = {
   add: null,       // 方子加味状态
   herbExamMode: 'home', // 中药考察：home / study / nature / guide
   herbExamQuiz: null,   // 中药考察当前题目
+  herbExamQuery: '',    // 中药考察搜索词（速览/看药物共用）
   herbLetter: 'all',    // 抓药药池当前字母（拼音首字母）
   herbQuery: '',        // 抓药药池搜索词
   acuMode: 'home',      // 针灸取穴：home / points / quiz
@@ -2651,6 +2652,31 @@ const ASK_KEY = {
   taste: ['口苦', '口臭'],
 };
 
+// 关键词特异性权重：词越长越具体，命中越能说明“问到了点子上”
+function kwWeight(t) {
+  const n = t.length;
+  return n >= 3 ? 3 : (n === 2 ? 2 : 1);
+}
+
+// 部位词表：把“问的部位”与“条目说的部位”对齐，避免部位串味（问肚子却答成头痛）
+const BODY_AREA_TERMS = {
+  '头面': ['头', '眩晕', '目眩', '眼花', '颈', '项', '眼睛', '目', '视力', '耳', '鼻子', '鼻', '嘴', '唇', '口', '咽', '喉', '嗓子'],
+  '胸胁': ['胸', '胁', '肋', '心口'],
+  '腹部': ['腹', '肚子', '胃脘', '脘', '痞', '胀满', '肠'],
+  '腰背': ['腰', '背', '脊柱', '膝'],
+  '四肢': ['四肢', '手脚', '手足', '手', '足', '指', '趾', '关节', '骨'],
+  '皮肤': ['皮肤', '皮', '面色', '发', '疹', '斑'],
+  '心神': ['心', '神', '精神'],
+};
+
+function bodyAreas(text) {
+  const out = [];
+  Object.keys(BODY_AREA_TERMS).forEach((a) => {
+    if (BODY_AREA_TERMS[a].some((t) => text.indexOf(t) >= 0)) out.push(a);
+  });
+  return out;
+}
+
 function hasGroup(text, id) {
   return ASK_GROUPS[id].some((t) => text.indexOf(t) >= 0);
 }
@@ -2676,30 +2702,67 @@ function activeGroups(text) {
   return out;
 }
 
+// 收集文本命中的话题关键词（含特异性权重），用于按关键词加权打分
+function topicHits(text) {
+  const hits = [];
+  Object.keys(ASK_GROUPS).forEach((g) => {
+    ASK_GROUPS[g].forEach((t) => {
+      if (text.indexOf(t) >= 0) hits.push({ g, t, w: kwWeight(t) });
+    });
+  });
+  expandTermGroups(text).forEach((g) => {
+    if (!hits.some((h) => h.g === g)) hits.push({ g, t: '(term)', w: 2 });
+  });
+  return hits;
+}
+
+// 输入命中的关键词有多少也出现在目标文本里，按特异性加权；同话题的强特征词再加分
+function topicScore(inputHits, targetText, inputText) {
+  let s = 0;
+  const hitGroups = {};
+  inputHits.forEach((h) => {
+    if (targetText.indexOf(h.t) >= 0) {
+      s += h.w;
+      hitGroups[h.g] = true;
+    }
+  });
+  // 强特征词：输入和目标都命中时额外加权，减少同话题并列误配
+  Object.keys(ASK_KEY).forEach((g) => {
+    if (!hitGroups[g]) return;
+    const strong = ASK_KEY[g].some((t) => inputText.indexOf(t) >= 0 && targetText.indexOf(t) >= 0);
+    if (strong) s += 1;
+  });
+  return s;
+}
+
+// 部位一致性：问的部位与条目说的部位对得上加分，对不上扣分
+function areaScore(inputAreas, itemText) {
+  if (!inputAreas.length) return 0;
+  const areas = bodyAreas(itemText);
+  if (!areas.length) return 0;
+  let shared = 0, diff = 0;
+  inputAreas.forEach((a) => { if (areas.indexOf(a) >= 0) shared += 1; else diff += 1; });
+  return shared * 2 - diff * 1.5;
+}
+
 // 把玩家的话匹配到该病例的某条问诊记录；匹配不到返回 null
 function matchAsk(text, c) {
-  const inputGroups = activeGroups(text);
   const ask = c.fourDiagnosis.ask || [];
+  if (!ask.length) return null;
+  const inputHits = topicHits(text);
+  const inputAreas = bodyAreas(text);
   let best = -1;
   let bestScore = 0;
   ask.forEach((item, i) => {
     const itemQuestion = item.q || '';
     const itemText = itemQuestion + ' ' + (item.a || '');
-    const itemGroups = activeGroups(itemText);
-    let score = 0;
-    itemGroups.forEach((g) => {
-      if (inputGroups.indexOf(g) >= 0) {
-        // 命中强特征词加权，减少并列
-        const strong = (ASK_KEY[g] || []).some((t) => text.indexOf(t) >= 0 && itemText.indexOf(t) >= 0);
-        score += strong ? 2 : 1;
-      }
-    });
-    // 玩家问法与该条问诊问法之间的字面重合，避免答非所问
-    score += charOverlap(text, itemQuestion) * 2;
+    const score = topicScore(inputHits, itemText, text)
+      + charOverlap(text, itemQuestion) * 1.5
+      + areaScore(inputAreas, itemText);
     if (score > bestScore) { bestScore = score; best = i; }
   });
-  // 至少命中一个话题，或字面重合足够，才算匹配到该条问诊
-  if (bestScore < 2) return null;
+  // 至少命中一个较具体的关键词，或足够的字面/部位重合，才算匹配到该条问诊
+  if (bestScore < 2.5) return null;
   return { index: best, item: ask[best], score: bestScore };
 }
 
@@ -2713,19 +2776,18 @@ function charOverlap(a, b) {
   return hit / Math.max(sa.size, sb.size);
 }
 
-// 在没有强匹配时，找出与所问话题最接近的一条问诊记录，用于用患者真实情况作答
+// 在没有强匹配时，找出与所问话题、部位最接近的一条问诊记录，用于用患者真实情况作答
 function closestAskItem(text, c) {
-  const inputGroups = activeGroups(text);
   const ask = c.fourDiagnosis.ask || [];
+  if (!ask.length) return null;
+  const inputHits = topicHits(text);
+  const inputAreas = bodyAreas(text);
   let best = -1;
   let bestScore = 0;
   ask.forEach((item, i) => {
     const itemText = (item.q || '') + ' ' + (item.a || '');
-    const itemGroups = activeGroups(itemText);
-    let score = 0;
-    itemGroups.forEach((g) => {
-      if (inputGroups.indexOf(g) >= 0) score += 1;
-    });
+    const score = topicScore(inputHits, itemText, text) + areaScore(inputAreas, itemText);
+    if (score <= 0) return;
     if (score > bestScore) { bestScore = score; best = i; }
   });
   if (bestScore <= 0) return null;
@@ -3464,14 +3526,37 @@ const TOPIC_PRIORITY = ['chief', 'fever', 'cold', 'sweat', 'thirst', 'head', 'bo
   'ear', 'menstruation', 'nausea', 'pain', 'taste', 'time',
   'tongue', 'pulse', 'skin', 'spirit', 'voice', 'smell', 'abdomen', 'limbs', 'back', 'eyes', 'mouth'];
 
-function topicReply(text) {
+// 按所问话题，优先用该病例里患者真实说过的话作答；
+// 病例里没有录到这个话题时，再从患者主诉里找相关句子；都没有才给中性回答，
+// 避免硬套一句和病例矛盾的“没有XX”。
+function topicReply(text, c) {
   const groups = activeGroups(text);
+  const inputHits = topicHits(text);
+  const ask = (c && c.fourDiagnosis && c.fourDiagnosis.ask) || [];
+  // 1) 病例问诊条目里，找话题最贴近且患者真实说过的回答
+  let best = -1;
+  let bestScore = 0;
+  ask.forEach((item, i) => {
+    const itemText = (item.q || '') + ' ' + (item.a || '');
+    const score = topicScore(inputHits, itemText, text) + areaScore(bodyAreas(text), itemText);
+    if (score > bestScore) { bestScore = score; best = i; }
+  });
+  if (best >= 0 && bestScore >= 1.5) return ask[best].a;
+  // 2) 患者主诉（chief）里找包含该话题的句子，按患者口吻引述
+  const chief = (c && c.chief) || '';
   for (let i = 0; i < TOPIC_PRIORITY.length; i++) {
-    if (groups.indexOf(TOPIC_PRIORITY[i]) >= 0 && TOPIC_DIRECT_REPLIES[TOPIC_PRIORITY[i]]) {
-      return pickRandom(TOPIC_DIRECT_REPLIES[TOPIC_PRIORITY[i]]);
-    }
+    const g = TOPIC_PRIORITY[i];
+    if (groups.indexOf(g) < 0) continue;
+    const terms = (ASK_GROUPS[g] || []).filter((t) => chief.indexOf(t) >= 0);
+    if (!terms.length) continue;
+    const parts = chief.split(/[。；，,；]/).map((s) => s.trim()).filter(Boolean);
+    const hit = parts.find((s) => terms.some((t) => s.indexOf(t) >= 0));
+    if (hit) return hit;
   }
-  return '这个我一时说不上来，反正没什么特别的感觉。';
+  // 3) 实在没有，给不与病例冲突的中性回答
+  const g = groups.length ? groups[0] : '';
+  const direct = (g && TOPIC_DIRECT_REPLIES[g]) ? pickRandom(TOPIC_DIRECT_REPLIES[g]) : null;
+  return direct || '这个我一时说不上来，反正没什么特别的感觉。';
 }
 
 function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -3506,11 +3591,15 @@ const JARGON_EXPLANATIONS = {
 };
 
 function patientCounterReply(text) {
+  // 明确问医生身份/来意时，患者按普通人口吻反问
   if (/你是谁|您是谁|你是大夫|您是大夫|你是什么/.test(text)) return pickRandom(PATIENT_COUNTER_QUESTIONS.role);
-  if (/什么情况|怎么情况|怎么回事|什么病|怎么了/.test(text)) return pickRandom(PATIENT_COUNTER_QUESTIONS.greeting);
   if (/(怎么|如何|怎样)(看|治|诊|办|处理)|凭什么|为什么问/.test(text)) return pickRandom(PATIENT_COUNTER_QUESTIONS.meta);
+  // 以下只在“没有问到任何症状话题”时才反问，避免把“这病什么情况，疼吗”这类带症状的问法抢走
+  const groups = activeGroups(text);
+  if (groups.length > 0) return null;
+  if (/什么情况|怎么情况|怎么回事|什么病|怎么了/.test(text)) return pickRandom(PATIENT_COUNTER_QUESTIONS.greeting);
   if (/(什么|哪)(是|叫|意思|意思)|什么意思/.test(text)) return pickRandom(PATIENT_COUNTER_QUESTIONS.jargon);
-  if (activeGroups(text).length === 0 && text.length <= 6) return pickRandom(PATIENT_COUNTER_QUESTIONS.vague);
+  if (text.length <= 6) return pickRandom(PATIENT_COUNTER_QUESTIONS.vague);
   return null;
 }
 
@@ -3560,7 +3649,7 @@ function sendAsk() {
       if (near) {
         reply = speakAnswer(near.item.a, near.index);
       } else {
-        reply = topicReply(text);
+        reply = topicReply(text, c);
       }
     }
   }
@@ -4786,6 +4875,7 @@ function shuffleArr(arr) {
 function openHerbExam() {
   state.herbExamMode = 'home';
   state.herbExamQuiz = null;
+  state.herbExamQuery = '';
   renderHerbExam();
   showScreen('herbexam');
 }
@@ -4958,14 +5048,89 @@ function renderHerbIdentify(box) {
   });
 }
 
+// 药物搜索：支持按药名、拼音、性味、归经、功效查找。
+// 多个词用空格/逗号分隔，需全部命中（如「清热 肺」表示要同时含清热、归肺）。
+function herbExamHaystack(h, k) {
+  return [h.name || '', k || '', h.nature || '', h.meridian || '', h.effect || ''].join(' ');
+}
+
+function herbExamMatch(h, k, query) {
+  const q = (query || '').trim().toLowerCase();
+  if (!q) return true;
+  const hay = herbExamHaystack(h, k).toLowerCase();
+  const terms = q.split(/[\s,，、]+/).filter(Boolean);
+  return terms.every((t) => hay.indexOf(t) >= 0);
+}
+
+// 构建搜索框（输入框 + 清空 + 结果计数），返回句柄供列表重渲染使用
+function buildHerbSearch(box, onChange) {
+  const wrap = document.createElement('div');
+  wrap.className = 'he-search';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'he-search-input';
+  input.placeholder = '搜索药名 / 拼音 / 性味 / 归经 / 功效，如：清热、肺、gancao';
+  input.value = state.herbExamQuery || '';
+  input.setAttribute('maxlength', '40');
+  input.addEventListener('input', () => {
+    state.herbExamQuery = input.value;
+    onChange();
+  });
+  const clear = document.createElement('button');
+  clear.type = 'button';
+  clear.className = 'he-search-clear';
+  clear.textContent = '清空';
+  clear.addEventListener('click', () => {
+    state.herbExamQuery = '';
+    input.value = '';
+    onChange();
+    input.focus();
+  });
+  wrap.appendChild(input);
+  wrap.appendChild(clear);
+  box.appendChild(wrap);
+  const count = document.createElement('span');
+  count.className = 'he-count';
+  box.appendChild(count);
+  return { input, count, wrap };
+}
+
+function herbExamCountText(keys, total, query) {
+  return query ? '找到 ' + keys.length + ' 味药（共 ' + total + ' 味）' : '共 ' + total + ' 味药';
+}
+
+function emptyHerbTip(grid, text) {
+  const p = document.createElement('p');
+  p.className = 'empty-tip';
+  p.textContent = text;
+  grid.appendChild(p);
+}
+
 function renderHerbView(box) {
   const intro = document.createElement('p');
   intro.className = 'he-intro';
-  intro.textContent = '看药物：查看常用中药药材的名称、性味归经与功效作用。此处仅作资料展示，不进行图片识别测试。';
+  intro.textContent = '看药物：查看常用中药药材的名称、性味归经与功效作用。可在下方搜索框按药名、拼音、性味、归经或功效查找。此处仅作资料展示，不进行图片识别测试。';
   box.appendChild(intro);
+  const total = Object.keys(HERBS).length;
+  const search = buildHerbSearch(box, () => renderHerbViewList(box, search));
   const grid = document.createElement('div');
   grid.className = 'herb-view-grid';
-  herbKeysSorted().forEach((k) => {
+  box.appendChild(grid);
+  renderHerbViewList(box, search, grid, total);
+}
+
+function renderHerbViewList(box, search, grid, total) {
+  if (!grid) grid = box.querySelector('.herb-view-grid');
+  if (!grid) return;
+  const q = state.herbExamQuery || '';
+  const keys = herbKeysSorted().filter((k) => herbExamMatch(HERBS[k], k, q));
+  search.count.textContent = herbExamCountText(keys, total || Object.keys(HERBS).length, q);
+  grid.innerHTML = '';
+  if (!keys.length) {
+    emptyHerbTip(grid, '没有找到符合条件的药物，换个关键字试试。');
+    return;
+  }
+  keys.forEach((k) => {
     const h = HERBS[k];
     const card = document.createElement('div');
     card.className = 'herb-view-card';
@@ -5000,17 +5165,33 @@ function renderHerbView(box) {
     }
     grid.appendChild(card);
   });
-  box.appendChild(grid);
 }
 
 function renderHerbStudy(box) {
-  const p = document.createElement('p');
-  p.className = 'he-count';
-  p.textContent = '共 ' + Object.keys(HERBS).length + ' 味常用中药，可滚动查看。';
-  box.appendChild(p);
+  const intro = document.createElement('p');
+  intro.className = 'he-intro';
+  intro.textContent = '常用中药速览：按拼音首字母排序，可滚动查看。可在下方搜索框按药名、拼音、性味、归经或功效查找。';
+  box.appendChild(intro);
+  const total = Object.keys(HERBS).length;
+  const search = buildHerbSearch(box, () => renderHerbStudyList(box, search));
   const grid = document.createElement('div');
   grid.className = 'he-herb-grid';
-  Object.keys(HERBS).forEach((k) => {
+  box.appendChild(grid);
+  renderHerbStudyList(box, search, grid, total);
+}
+
+function renderHerbStudyList(box, search, grid, total) {
+  if (!grid) grid = box.querySelector('.he-herb-grid');
+  if (!grid) return;
+  const q = state.herbExamQuery || '';
+  const keys = herbKeysSorted().filter((k) => herbExamMatch(HERBS[k], k, q));
+  search.count.textContent = herbExamCountText(keys, total || Object.keys(HERBS).length, q);
+  grid.innerHTML = '';
+  if (!keys.length) {
+    emptyHerbTip(grid, '没有找到符合条件的药物，换个关键字试试。');
+    return;
+  }
+  keys.forEach((k) => {
     const h = HERBS[k];
     const card = document.createElement('div');
     card.className = 'he-herb-card';
@@ -5028,7 +5209,6 @@ function renderHerbStudy(box) {
     card.appendChild(p3);
     grid.appendChild(card);
   });
-  box.appendChild(grid);
 }
 
 function herbAttr(h, field) {
