@@ -6,6 +6,9 @@
 <meta name="color-scheme" content="light only">
 <title>悬壶录</title>
 <meta name="description" content="悬壶录 · 中医诊病小游戏：四诊合参、辨证开方，52 个病例。">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -674,9 +677,13 @@
   .acu-hint.ok { border-left-color: #2e7d32; }
   .acu-hint.warn { border-left-color: #c0392b; color: #8a3a2e; }
   .acu-scene { max-width: 420px; margin: 0 auto; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #faf5e8; }
-  .acu-svg { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
-  .acu-needle-hit { cursor: grab; touch-action: none; }
-  .acu-needle-hit:active { cursor: grabbing; }
+  .acu-svg { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-tap-highlight-color: transparent; -webkit-user-drag: none; cursor: grab; }
+  .acu-svg.acu-dragging, .acu-svg.acu-dragging .acu-needle-hit { cursor: grabbing; }
+  .acu-scene.done .acu-svg { cursor: default; }
+  .acu-needle-hit { cursor: grab; }
+  .acu-grab-ring { animation: acuGrabPulse 1.7s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .acu-svg.acu-dragging .acu-grab-ring, .acu-scene.done .acu-grab-ring { opacity: 0; animation: none; }
+  @keyframes acuGrabPulse { 0%, 100% { transform: scale(1); opacity: .85; } 50% { transform: scale(1.16); opacity: .35; } }
   .acu-point-ring { animation: acuPointPulse 2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
   @keyframes acuPointPulse { 0% { transform: scale(.8); opacity: .9; } 100% { transform: scale(2.2); opacity: 0; } }
   .acu-hud { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; max-width: 420px; margin-left: auto; margin-right: auto; }
@@ -703,6 +710,9 @@
     .title-bar h1 { font-size: 30px; letter-spacing: 8px; }
     .container { padding: 14px 10px; }
     .scroll { padding: 18px 14px; }
+    .acu-hint { font-size: 14px; line-height: 1.65; padding: 8px 10px; }
+    .acu-chip { font-size: 13px; padding: 6px 9px; }
+    .acu-actions .menu-btn { flex: 1 1 130px; min-height: 48px; padding: 12px 10px; letter-spacing: 1px; text-align: center; }
   }
 </style>
 </head>
@@ -910,7 +920,7 @@
 
 </div>
 <div id="toast"></div>
-<script src="cases.js"></script>
-<script src="game.js"></script>
+<script src="cases.js?v=20261229c"></script>
+<script src="game.js?v=20261229c"></script>
 </body>
 </html>
