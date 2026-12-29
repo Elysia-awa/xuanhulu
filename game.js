@@ -126,6 +126,32 @@ const HERBS = {
   baiqian: { name: '白前', nature: '辛、苦，微温', meridian: '肺', effect: '降气化痰、止咳' },
   fulingpi: { name: '茯苓皮', nature: '甘、淡，平', meridian: '心、肺、脾、肾', effect: '利水消肿' },
   shengjiangpi: { name: '生姜皮', nature: '辛，凉', meridian: '脾、肺', effect: '利水消肿' },
+  zhishouwu: { name: '制首乌', nature: '苦、甘、涩，微温', meridian: '肝、心、肾', effect: '补肝肾、益精血、乌须发、强筋骨、化浊降脂' },
+  xuanshen: { name: '玄参', nature: '甘、苦、咸，微寒', meridian: '肺、胃、肾', effect: '清热凉血、滋阴降火、解毒散结' },
+  yuzhu: { name: '玉竹', nature: '甘，微寒', meridian: '肺、胃', effect: '养阴润燥、生津止渴' },
+  tiandong: { name: '天冬', nature: '甘、苦，寒', meridian: '肺、肾', effect: '养阴润燥、清肺生津' },
+  taizishen: { name: '太子参', nature: '甘、微苦，平', meridian: '脾、肺', effect: '益气健脾、生津润肺' },
+  xiyangshen: { name: '西洋参', nature: '甘、微苦，凉', meridian: '心、肺、肾', effect: '补气养阴、清热生津' },
+  huangjing: { name: '黄精', nature: '甘，平', meridian: '脾、肺、肾', effect: '补气养阴、健脾、润肺、益肾' },
+  shihu: { name: '石斛', nature: '甘，微寒', meridian: '胃、肾', effect: '益胃生津、滋阴清热' },
+  nvzhenzi: { name: '女贞子', nature: '甘、苦，凉', meridian: '肝、肾', effect: '滋补肝肾、明目乌发' },
+  mohanlian: { name: '墨旱莲', nature: '甘、酸，寒', meridian: '肝、肾', effect: '滋补肝肾、凉血止血' },
+  ejiao: { name: '阿胶', nature: '甘，平', meridian: '肺、肝、肾', effect: '补血滋阴、润燥、止血' },
+  biejia: { name: '鳖甲', nature: '咸，微寒', meridian: '肝、肾', effect: '滋阴潜阳、退热除蒸、软坚散结' },
+  guiban: { name: '龟甲', nature: '咸、甘，微寒', meridian: '肝、肾、心', effect: '滋阴潜阳、益肾强骨、养血补心、固经止崩' },
+  jineijin: { name: '鸡内金', nature: '甘，平', meridian: '脾、胃、小肠、膀胱', effect: '健胃消食、涩精止遗、通淋化石' },
+  maiya: { name: '麦芽', nature: '甘，平', meridian: '脾、胃', effect: '行气消食、健脾开胃、回乳消胀、疏肝' },
+  guya: { name: '谷芽', nature: '甘，温', meridian: '脾、胃', effect: '消食和中、健脾开胃' },
+  qingpi: { name: '青皮', nature: '苦、辛，温', meridian: '肝、胆、胃', effect: '疏肝破气、消积化滞' },
+  chuanlianzi: { name: '川楝子', nature: '苦，寒；有小毒', meridian: '肝、小肠、膀胱', effect: '疏肝泄热、行气止痛、杀虫' },
+  foshou: { name: '佛手', nature: '辛、苦、酸，温', meridian: '肝、脾、胃、肺', effect: '疏肝理气、和胃止痛、燥湿化痰' },
+  meiguihua: { name: '玫瑰花', nature: '甘、微苦，温', meridian: '肝、脾', effect: '行气解郁、和血、止痛' },
+  baiziren: { name: '柏子仁', nature: '甘，平', meridian: '心、肾、大肠', effect: '养心安神、润肠通便、止汗' },
+  hehuanpi: { name: '合欢皮', nature: '甘，平', meridian: '心、肝、肺', effect: '解郁安神、活血消肿' },
+  shichangpu: { name: '石菖蒲', nature: '辛、苦，温', meridian: '心、胃', effect: '开窍豁痰、醒神益智、化湿开胃' },
+  xuanfuhua: { name: '旋覆花', nature: '苦、辛、咸，微温', meridian: '肺、脾、胃、大肠', effect: '降气消痰、行水止呕' },
+  pipaye: { name: '枇杷叶', nature: '苦，微寒', meridian: '肺、胃', effect: '清肺止咳、降逆止呕' },
+  yuxingcao: { name: '鱼腥草', nature: '辛，微寒', meridian: '肺', effect: '清热解毒、消痈排脓、利尿通淋' },
 };
 
 /* ---------- 看药物模块：药材 key → 本地图片文件名映射 ----------
@@ -169,7 +195,8 @@ const HERB_IMG = {
   baitouweng: "白头翁.jpg", qinpi: "秦皮.jpg", lujiaojiao: "鹿角胶.jpg", tusizi: "菟丝子.jpg",
   dongguazi: "冬瓜子.jpg", lianzi: "莲子.jpg", baibiandou: "白扁豆.jpg", muli: "牡蛎.jpg",
   mahuanggen: "麻黄根.jpg", fuxiaomai: "浮小麦.jpg", baibu: "百部.jpg", baiqian: "白前.jpg",
-  fulingpi: "茯苓皮.jpg", shengjiangpi: "生姜皮.jpg"
+  fulingpi: "茯苓皮.jpg", shengjiangpi: "生姜皮.jpg",
+  zhishouwu: "首乌.jpg", xuanshen: "玄参.jpg", yuzhu: "玉竹.jpg", tiandong: "天冬.jpg", taizishen: "太子参.jpg", xiyangshen: "西洋参.jpg", huangjing: "黄精.jpg", shihu: "石斛.jpg", nvzhenzi: "女贞子.jpg", mohanlian: "墨旱莲.jpg", ejiao: "阿胶.jpg", biejia: "鳖甲.jpg", guiban: "龟甲.jpg", jineijin: "鸡内金.jpg", maiya: "麦芽.jpg", guya: "谷芽.jpg", qingpi: "青皮.jpg", chuanlianzi: "川楝子.jpg", foshou: "佛手.jpg", meiguihua: "玫瑰花.jpg", baiziren: "柏子仁.jpg", hehuanpi: "合欢皮.jpg", shichangpu: "石菖蒲.jpg", xuanfuhua: "旋覆花.jpg", pipaye: "枇杷叶.jpg", yuxingcao: "鱼腥草.jpg"
 };
 
 /* ---------- 常用内服剂量范围（成人一日量，克） ----------
@@ -208,6 +235,7 @@ const HERB_DOSE = {
   dongguazi: [9, 30], lianzi: [6, 15], baibiandou: [9, 15], muli: [9, 30],
   mahuanggen: [3, 9], fuxiaomai: [15, 30], baibu: [3, 9], baiqian: [3, 10],
   fulingpi: [15, 30], shengjiangpi: [3, 9],
+  zhishouwu: [6, 12], xuanshen: [9, 15], yuzhu: [6, 12], tiandong: [6, 12], taizishen: [9, 30], xiyangshen: [3, 6], huangjing: [9, 15], shihu: [6, 12], nvzhenzi: [6, 12], mohanlian: [6, 12], ejiao: [3, 9], biejia: [9, 24], guiban: [9, 24], jineijin: [3, 10], maiya: [10, 15], guya: [9, 15], qingpi: [3, 10], chuanlianzi: [5, 10], foshou: [3, 10], meiguihua: [3, 6], baiziren: [3, 10], hehuanpi: [6, 12], shichangpu: [3, 10], xuanfuhua: [3, 9], pipaye: [6, 10], yuxingcao: [15, 25],
 };
 
 function herbDoseText(key) {
@@ -2090,7 +2118,7 @@ const ACU_SCENARIOS = [
   { condition: '腰痛（肾虚）', point: '肾俞', technique: 'bu', explain: '肾虚腰痛属虚证，宜补法。肾俞为肾之背俞穴，补之可补肾强腰。' },
 ];
 
-/* 病例库数据见 cases.js（52 个病例，含口语化问诊） */
+/* 病例库数据见 cases.js（70 个病例，含口语化问诊） */
 
 /* ---------- 游戏状态 ---------- */
 const state = {
