@@ -1995,6 +1995,60 @@ const ACU_PRESCRIPTIONS = [
   { condition: '肩周疼痛', points: ['肩髃', '肩井', '天宗', '后溪'], note: '风寒加风池、合谷；气血虚加足三里；疼痛顽固加条口、承山。' },
 ];
 
+/* ---------- 问诊实践 · 专业问诊项目（十问歌） ---------- */
+// 以《十问歌》为纲，按专业问诊的常规项目分组，用于给玩家的问诊打分。
+// keys 为该方面对应的精确关键词：玩家的话里命中任一关键词，即算问到了这个方面。
+const CONSULT_CHECKLIST = [
+  { id: 'hanre', label: '寒热', keys: ['怕冷', '畏寒', '恶寒', '怕风', '发热', '发烧', '体温', '潮热', '热', '冷', '寒', '凉'], hint: '问怕冷、发热、恶寒、恶风、体温等寒热情况' },
+  { id: 'han', label: '汗', keys: ['出汗', '汗出', '自汗', '盗汗', '虚汗', '淌汗', '无汗', '没汗', '汗'], hint: '问出汗多少、自汗、盗汗、有无汗' },
+  { id: 'toushen', label: '头身', keys: ['头', '身', '腰', '背', '四肢', '手脚', '手足', '关节', '麻', '木', '酸', '沉', '重', '眩晕', '目眩'], hint: '问头身疼痛、酸麻、沉重及部位性质' },
+  { id: 'erbian', label: '二便', keys: ['大便', '小便', '尿', '便', '拉', '腹泻', '便秘', '排便', '拉肚子', '便溏', '便稀', '下利', '便血', '尿频', '尿少', '尿多', '尿痛', '尿血', '遗尿'], hint: '问大便次数与性状、小便多少与颜色' },
+  { id: 'yinshi', label: '饮食', keys: ['吃', '饭', '胃口', '食欲', '食', '纳', '进食', '饱', '嗳气', '打嗝', '消化', '反酸', '恶心', '呕吐', '吞咽', '口味', '口苦', '口甜', '口酸', '口淡', '口腻', '口臭', '嘴里', '口腔', '嘴唇'], hint: '问胃口、食欲、食量、口味、恶心呕吐' },
+  { id: 'xiongfu', label: '胸腹', keys: ['胸', '胁', '肋', '心口', '腹', '肚子', '腹胀', '腹痛', '腹满', '痞满', '胃脘'], hint: '问胸闷、胸痛、腹胀、腹痛、痞满' },
+  { id: 'ermu', label: '耳目', keys: ['耳', '眼睛', '眼', '目', '视力', '眼花', '眼干', '眼红', '耳鸣', '耳聋', '听力', '鼻子', '鼻', '鼻塞', '流涕', '鼻血', '嗅觉', '嗓子', '咽', '喉', '咽喉'], hint: '问耳鸣耳聋、目疾、鼻塞流涕、咽喉情况' },
+  { id: 'kouke', label: '口渴', keys: ['口干', '口渴', '想喝', '喝水', '饮水', '渴', '干'], hint: '问口渴与否、饮水多少、喜冷喜热' },
+  { id: 'jiubing', label: '旧病病因', keys: ['多久', '多长时间', '什么时候', '几年', '几天', '几个月', '多长', '病史', '以前', '过去', '起病', '发病', '后来', '反复', '加重', '缓解', '怎么不舒服', '哪里不舒服', '什么情况', '怎么回事', '怎么了', '哪里痛', '哪里难受'], hint: '问起病时间、病程、既往病史、诱因' },
+  { id: 'shuimian', label: '睡眠', keys: ['睡眠', '睡', '失眠', '梦', '醒', '眠', '入睡', '睡觉', '多梦', '早醒', '嗜睡', '夜尿'], hint: '问睡眠好坏、多梦、早醒、嗜睡' },
+  { id: 'jingshen', label: '精神情志', keys: ['精神', '神志', '倦怠', '乏力', '没劲', '累', '力气', '懒', '没力', '疲倦', '虚', '气短', '少气', '懒言', '心慌', '心悸', '心跳', '心烦', '烦躁', '烦', '急', '脾气', '情绪', '生气', '发火', '抑郁', '郁闷', '叹气', '心情', '焦虑'], hint: '问精神、乏力、情绪、心慌心悸' },
+  { id: 'funv', label: '妇女经带', keys: ['月经', '经期', '经量', '例假', '经血', '血色', '痛经', '月经不调', '闭经', '崩漏', '带下', '白带', '黄带'], hint: '问月经、经期、经量、带下（女性患者）' },
+];
+
+/* ---------- 针灸实践 · 补泻手法 ---------- */
+const ACU_TECHNIQUES = {
+  bu: {
+    name: '补法',
+    summary: '适用于虚证。手法宜轻、慢进快出，或顺时针捻转、重插轻提，以激发经气、扶正补虚。',
+  },
+  xie: {
+    name: '泻法',
+    summary: '适用于实证。手法宜重、快进慢出，或逆时针捻转、轻插重提，以泻邪气、清热通滞。',
+  },
+  ping: {
+    name: '平补平泻',
+    summary: '适用于虚实不明显或虚实夹杂。手法均匀、不轻不重，以调和气机、平补平泻。',
+  },
+};
+
+const ACU_DEPTH = {
+  shallow: { name: '浅刺', note: '进针较浅，多用于头面、颈项、皮薄肉少及敏感部位。' },
+  medium: { name: '中刺', note: '进针适中，为多数四肢、腹背穴位的常规深度。' },
+  deep: { name: '深刺', note: '进针较深，多用于肌肉丰厚处；需避开重要脏器与大血管。' },
+};
+
+/* ---------- 针灸实践 · 情境练习 ---------- */
+const ACU_SCENARIOS = [
+  { condition: '胃痛（脾胃虚寒）', point: '足三里', technique: 'bu', explain: '脾胃虚寒属虚证，宜补法。足三里为胃之下合穴，补之可温中健脾、和胃止痛。' },
+  { condition: '胃痛（肝气犯胃）', point: '太冲', technique: 'xie', explain: '肝气犯胃属实证，宜泻法。太冲为肝经原穴，泻之可疏肝理气、和胃止痛。' },
+  { condition: '失眠（心脾两虚）', point: '神门', technique: 'bu', explain: '心脾两虚属虚证，宜补法。神门为心经原穴，补之可宁心安神。' },
+  { condition: '头痛（肝阳上亢）', point: '太冲', technique: 'xie', explain: '肝阳上亢属实证，宜泻法。太冲为肝经原穴，泻之可平肝潜阳、息风止痛。' },
+  { condition: '便秘（热秘）', point: '支沟', technique: 'xie', explain: '热秘属实热，宜泻法。支沟为三焦经穴，泻之可通腑泄热、行气通便。' },
+  { condition: '腹泻（脾虚）', point: '足三里', technique: 'bu', explain: '脾虚腹泻属虚证，宜补法。足三里补之可健脾益气、涩肠止泻。' },
+  { condition: '眩晕（肝阳上亢）', point: '太冲', technique: 'xie', explain: '肝阳上亢属实证，宜泻法。太冲泻之可平肝潜阳、息风止眩。' },
+  { condition: '牙痛（胃火炽盛）', point: '内庭', technique: 'xie', explain: '胃火炽盛属实热，宜泻法。内庭为胃经荥穴，泻之可清胃泻火、止痛。' },
+  { condition: '咽喉肿痛（实热）', point: '少商', technique: 'xie', explain: '实热咽痛宜泻法，少商为肺经井穴，可点刺出血以泻热利咽。' },
+  { condition: '腰痛（肾虚）', point: '肾俞', technique: 'bu', explain: '肾虚腰痛属虚证，宜补法。肾俞为肾之背俞穴，补之可补肾强腰。' },
+];
+
 /* 病例库数据见 cases.js（52 个病例，含口语化问诊） */
 
 /* ---------- 游戏状态 ---------- */
@@ -2029,6 +2083,21 @@ const state = {
   herbQuery: '',        // 抓药药池搜索词
   acuMode: 'home',      // 针灸取穴：home / points / quiz
   acuQuiz: null,        // 针灸取穴当前题目
+  // 问诊与针灸实践
+  practiceMode: 'ask',      // practice：ask / acu
+  acuPracticeMode: 'free',  // 针灸实践：free / scenario
+  consultCaseIndex: 0,      // 问诊实践使用的病例
+  consultCovered: [],       // 问诊实践已覆盖的检查项 id
+  consultChat: [],          // 问诊实践对话
+  consultReport: null,      // 问诊实践评分报告
+  acuSelPoint: '',          // 针灸实践选中的穴位
+  acuTech: '',              // 针灸实践选择的手法（bu/xie/ping）
+  acuDepth: '',             // 针灸实践选择的进针深度
+  acuFreeFeedback: '',      // 针灸自由练习的施针反馈
+  acuScenario: null,        // 针灸实践当前情境
+  acuScenarioPoint: '',     // 针灸情境选中的穴位
+  acuScenarioTech: '',      // 针灸情境选中的手法
+  acuScenarioAnswered: false,
 };
 
 /* ---------- 工具函数 ---------- */
@@ -2045,7 +2114,7 @@ function createButton(text, className, onclick) {
 }
 
 /* ---------- 屏幕切换 ---------- */
-const screens = ['menu', 'cases', 'diagnose', 'syndromes', 'prescription', 'result', 'library', 'mnemonics', 'additions', 'herbexam', 'acu'];
+const screens = ['menu', 'cases', 'diagnose', 'syndromes', 'prescription', 'result', 'library', 'mnemonics', 'additions', 'herbexam', 'acu', 'practice'];
 
 function showScreen(name) {
   state.screen = name;
@@ -2083,6 +2152,9 @@ function initMenu() {
   const acuBtn = createButton('针灸取穴', 'menu-btn', () => {
     openAcu();
   });
+  const practiceBtn = createButton('问诊针灸实践', 'menu-btn', () => {
+    openPractice();
+  });
   const resetBtn = createButton('重置进度', 'menu-btn danger', () => {
     state.finishedCases = [];
     renderCaseList();
@@ -2094,6 +2166,7 @@ function initMenu() {
   grid.appendChild(addBtn);
   grid.appendChild(herbBtn);
   grid.appendChild(acuBtn);
+  grid.appendChild(practiceBtn);
   grid.appendChild(resetBtn);
 }
 
@@ -5535,6 +5608,531 @@ function answerAcuQuiz(picked) {
   renderAcu();
 }
 
+/* ---------- 问诊与针灸实践 ---------- */
+function openPractice() {
+  state.practiceMode = 'ask';
+  state.consultReport = null;
+  state.acuScenario = null;
+  state.acuScenarioPoint = '';
+  state.acuScenarioTech = '';
+  state.acuScenarioAnswered = false;
+  state.acuFreeFeedback = '';
+  renderPractice();
+  showScreen('practice');
+}
+
+function renderPractice() {
+  const box = $('practice-content');
+  if (!box) return;
+  box.innerHTML = '';
+  const bar = document.createElement('div');
+  bar.className = 'he-toolbar';
+  const tabs = [
+    ['ask', '问诊实践'],
+    ['acu', '针灸实践'],
+  ];
+  tabs.forEach((pair) => {
+    const mode = pair[0], label = pair[1];
+    const b = document.createElement('button');
+    b.className = 'he-tab' + (state.practiceMode === mode ? ' active' : '');
+    b.textContent = label;
+    b.addEventListener('click', () => {
+      state.practiceMode = mode;
+      renderPractice();
+    });
+    bar.appendChild(b);
+  });
+  box.appendChild(bar);
+
+  if (state.practiceMode === 'ask') renderPracticeAsk(box);
+  else renderPracticeAcu(box);
+}
+
+/* ---------- 问诊实践 ---------- */
+function consultCase() {
+  return CASES[state.consultCaseIndex] || CASES[0];
+}
+
+function consultCoveredIds() {
+  if (!state.consultCovered) state.consultCovered = [];
+  return state.consultCovered;
+}
+
+// 玩家的一句话命中了哪些专业问诊方面
+function consultCategoryHits(text) {
+  const hit = [];
+  CONSULT_CHECKLIST.forEach((c) => {
+    if (c.keys.some((k) => text.indexOf(k) >= 0)) hit.push(c.id);
+  });
+  return hit;
+}
+
+function renderPracticeAsk(box) {
+  // 病例选择
+  const caseSel = document.createElement('div');
+  caseSel.className = 'practice-case-sel';
+  const label = document.createElement('span');
+  label.className = 'practice-label';
+  label.textContent = '选择病例：';
+  caseSel.appendChild(label);
+  const sel = document.createElement('select');
+  sel.className = 'practice-select';
+  CASES.forEach((c, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = '第 ' + (i + 1) + ' 案 · ' + c.patient.name + '（' + c.patient.age + '岁·' + (c.patient.gender === '男' ? '男' : '女') + '）';
+    if (i === state.consultCaseIndex) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  sel.addEventListener('change', () => {
+    state.consultCaseIndex = parseInt(sel.value, 10);
+    state.consultCovered = [];
+    state.consultChat = [];
+    state.consultReport = null;
+    renderPractice();
+  });
+  caseSel.appendChild(sel);
+  box.appendChild(caseSel);
+
+  const intro = document.createElement('p');
+  intro.className = 'he-intro';
+  intro.textContent = '问诊实践：按专业问诊的常规项目向患者提问，系统会根据你问到的内容打分，结束后会列出你**没问到的方面**。建议按《十问歌》顺序系统询问。';
+  box.appendChild(intro);
+
+  const covered = consultCoveredIds();
+  const progress = document.createElement('div');
+  progress.className = 'practice-progress';
+  progress.textContent = '已问到 ' + covered.length + ' / ' + CONSULT_CHECKLIST.length + ' 个方面';
+  box.appendChild(progress);
+
+  if (state.consultChat.length === 0) {
+    state.consultChat.push({ who: 'patient', text: '大夫，您给看看吧，我这两天有点不舒服。' });
+  }
+  const chatBody = document.createElement('div');
+  chatBody.className = 'ask-chat';
+  state.consultChat.forEach((m) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'ask-msg ' + (m.who === 'me' ? 'me' : 'patient');
+    const who = document.createElement('span');
+    who.className = 'ask-who';
+    who.textContent = m.who === 'me' ? '我问' : '患者';
+    const txt = document.createElement('span');
+    txt.className = 'ask-text';
+    txt.textContent = m.text;
+    wrap.appendChild(who);
+    wrap.appendChild(txt);
+    chatBody.appendChild(wrap);
+  });
+  chatBody.scrollTop = chatBody.scrollHeight;
+  box.appendChild(chatBody);
+
+  const row = document.createElement('div');
+  row.className = 'ask-input-row';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.id = 'practice-ask-input';
+  input.placeholder = '想问患者什么，直接打字……';
+  input.setAttribute('maxlength', '80');
+  const send = createButton('问', 'ask-send', sendPracticeAsk);
+  row.appendChild(input);
+  row.appendChild(send);
+  box.appendChild(row);
+
+  const guide = document.createElement('div');
+  guide.className = 'ask-guide';
+  const gt = document.createElement('span');
+  gt.className = 'guide-title';
+  gt.textContent = '问诊提示（点击填入）：';
+  guide.appendChild(gt);
+  ASK_GUIDE.forEach((g) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'guide-chip';
+    chip.textContent = g;
+    chip.addEventListener('click', () => {
+      const inp = $('practice-ask-input');
+      if (inp) { inp.value = g; inp.focus(); }
+    });
+    guide.appendChild(chip);
+  });
+  box.appendChild(guide);
+
+  const endRow = document.createElement('div');
+  endRow.className = 'practice-actions';
+  endRow.appendChild(createButton('结束问诊并评分', 'menu-btn primary', endConsult));
+  if (state.consultReport) {
+    endRow.appendChild(createButton('重新问诊', 'menu-btn', resetConsult));
+  }
+  box.appendChild(endRow);
+
+  if (state.consultReport) renderConsultReport(box);
+}
+
+function sendPracticeAsk() {
+  const input = $('practice-ask-input');
+  if (!input) return;
+  const text = (input.value || '').trim();
+  if (!text) { toast('先写点什么再问吧。'); return; }
+  state.consultChat.push({ who: 'me', text: text });
+  input.value = '';
+
+  const c = consultCase();
+  // 记录覆盖的问诊方面
+  consultCategoryHits(text).forEach((id) => {
+    const covered = consultCoveredIds();
+    if (covered.indexOf(id) < 0) covered.push(id);
+  });
+
+  // 患者按病例真实情况回答（复用问诊匹配逻辑）
+  const match = matchAsk(text, c);
+  let reply = '';
+  if (match) {
+    reply = match.item.a;
+  } else {
+    const counter = patientCounterReply(text);
+    if (counter) reply = counter;
+    else if (activeGroups(text).length === 0) {
+      reply = doctorExplainTerm(text) || '您这个问题，我一时说不上来，还是问问我身上哪儿不舒服吧。';
+    } else {
+      reply = topicReply(text, c);
+    }
+  }
+  state.consultChat.push({ who: 'patient', text: reply });
+  renderPractice();
+  const ni = $('practice-ask-input');
+  if (ni) ni.focus();
+}
+
+function endConsult() {
+  const covered = consultCoveredIds();
+  const total = CONSULT_CHECKLIST.length;
+  const missed = CONSULT_CHECKLIST.filter((c) => covered.indexOf(c.id) < 0);
+  const score = total ? Math.round((covered.length / total) * 100) : 0;
+  let grade = '';
+  if (score >= 90) grade = '问诊全面，条理清晰。';
+  else if (score >= 75) grade = '基本覆盖主要方面，仍有遗漏。';
+  else if (score >= 60) grade = '覆盖了部分方面，遗漏较多。';
+  else grade = '问诊不够系统，遗漏较多。';
+  state.consultReport = { score, grade, covered, missed };
+  renderPractice();
+}
+
+function resetConsult() {
+  state.consultCovered = [];
+  state.consultChat = [];
+  state.consultReport = null;
+  renderPractice();
+}
+
+function renderConsultReport(box) {
+  const r = state.consultReport;
+  if (!r) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'practice-report';
+  const h = document.createElement('h3');
+  h.textContent = '问诊评分';
+  wrap.appendChild(h);
+  const scoreLine = document.createElement('p');
+  scoreLine.className = 'practice-score';
+  scoreLine.textContent = '得分：' + r.score + ' / 100 —— ' + r.grade;
+  wrap.appendChild(scoreLine);
+  const cov = document.createElement('p');
+  cov.className = 'he-intro';
+  const covLabels = r.covered.map((id) => {
+    const c = CONSULT_CHECKLIST.find((x) => x.id === id);
+    return c ? c.label : id;
+  });
+  cov.textContent = '已问到 ' + r.covered.length + ' 个方面：' + (covLabels.length ? covLabels.join('、') : '无');
+  wrap.appendChild(cov);
+  const missH = document.createElement('h4');
+  missH.textContent = '未问到的方面（建议补充）';
+  wrap.appendChild(missH);
+  if (!r.missed.length) {
+    const p = document.createElement('p');
+    p.className = 'he-intro';
+    p.textContent = '所有方面均已问到，问诊很全面。';
+    wrap.appendChild(p);
+  } else {
+    const ul = document.createElement('ul');
+    r.missed.forEach((c) => {
+      const li = document.createElement('li');
+      li.innerHTML = '<b>' + escapeHtml(c.label) + '：</b>' + escapeHtml(c.hint);
+      ul.appendChild(li);
+    });
+    wrap.appendChild(ul);
+  }
+  box.appendChild(wrap);
+}
+
+/* ---------- 针灸实践 ---------- */
+function renderPracticeAcu(box) {
+  const bar2 = document.createElement('div');
+  bar2.className = 'he-toolbar';
+  const sub = [
+    ['free', '自由练习'],
+    ['scenario', '情境练习'],
+  ];
+  sub.forEach((pair) => {
+    const mode = pair[0], label = pair[1];
+    const b = document.createElement('button');
+    b.className = 'he-tab' + (state.acuPracticeMode === mode ? ' active' : '');
+    b.textContent = label;
+    b.addEventListener('click', () => {
+      state.acuPracticeMode = mode;
+      state.acuScenario = null;
+      state.acuScenarioPoint = '';
+      state.acuScenarioTech = '';
+      state.acuScenarioAnswered = false;
+      state.acuFreeFeedback = '';
+      renderPractice();
+    });
+    bar2.appendChild(b);
+  });
+  box.appendChild(bar2);
+
+  const intro = document.createElement('p');
+  intro.className = 'he-intro';
+  intro.textContent = '针灸实践：选择穴位，手动施针并运用补泻手法。本模块仅供学习，真人针刺须由具备资质的专业人员操作，请勿自行施针。';
+  box.appendChild(intro);
+
+  if (state.acuPracticeMode === 'free') renderAcuFree(box);
+  else renderAcuScenario(box);
+}
+
+function makePracticeLabel(text) {
+  const s = document.createElement('span');
+  s.className = 'practice-label';
+  s.textContent = text;
+  return s;
+}
+
+function renderAcuFree(box) {
+  // 穴位搜索
+  const searchWrap = document.createElement('div');
+  searchWrap.className = 'he-search';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'he-search-input';
+  input.placeholder = '搜索穴位（名称/代码/经脉/主治）';
+  input.setAttribute('maxlength', '40');
+  const clear = document.createElement('button');
+  clear.type = 'button';
+  clear.className = 'he-search-clear';
+  clear.textContent = '清空';
+  searchWrap.appendChild(input);
+  searchWrap.appendChild(clear);
+  box.appendChild(searchWrap);
+
+  const listBox = document.createElement('div');
+  listBox.className = 'practice-point-list';
+  box.appendChild(listBox);
+
+  function paint() {
+    const q = input.value.trim().toLowerCase();
+    const points = ACU_POINTS.filter((p) => {
+      if (!q) return true;
+      return [p.name, p.code, p.meridian, p.indications, p.location].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    listBox.innerHTML = '';
+    if (!points.length) {
+      const p = document.createElement('p');
+      p.className = 'empty-tip';
+      p.textContent = '没有找到该穴位。';
+      listBox.appendChild(p);
+      return;
+    }
+    points.forEach((pt) => {
+      const b = document.createElement('button');
+      b.className = 'practice-point-btn' + (state.acuSelPoint === pt.name ? ' active' : '');
+      b.textContent = pt.name + '（' + pt.code + '）';
+      b.addEventListener('click', () => {
+        state.acuSelPoint = pt.name;
+        renderPractice();
+      });
+      listBox.appendChild(b);
+    });
+  }
+  input.addEventListener('input', paint);
+  clear.addEventListener('click', () => { input.value = ''; paint(); });
+  paint();
+
+  if (!state.acuSelPoint) {
+    const tip = document.createElement('p');
+    tip.className = 'he-intro';
+    tip.textContent = '请从上方列表中选择一个穴位开始练习。';
+    box.appendChild(tip);
+    return;
+  }
+  const pt = ACU_POINTS.find((p) => p.name === state.acuSelPoint);
+  if (!pt) return;
+
+  const detail = document.createElement('div');
+  detail.className = 'library-block';
+  detail.innerHTML = '<h3>' + escapeHtml(pt.name) + '（' + escapeHtml(pt.code) + '）</h3>' +
+    '<p><b>经脉：</b>' + escapeHtml(pt.meridian) + '</p>' +
+    '<p><b>定位：</b>' + escapeHtml(pt.location) + '</p>' +
+    '<p><b>主治：</b>' + escapeHtml(pt.indications) + '</p>' +
+    (pt.note ? '<p><b>备注：</b>' + escapeHtml(pt.note) + '</p>' : '');
+  box.appendChild(detail);
+
+  // 手法选择
+  const techWrap = document.createElement('div');
+  techWrap.className = 'practice-tech-wrap';
+  techWrap.appendChild(makePracticeLabel('选择手法：'));
+  const techBtns = document.createElement('div');
+  techBtns.className = 'practice-tech-btns';
+  Object.keys(ACU_TECHNIQUES).forEach((k) => {
+    const b = document.createElement('button');
+    b.className = 'practice-tech-btn' + (state.acuTech === k ? ' active' : '');
+    b.textContent = ACU_TECHNIQUES[k].name;
+    b.addEventListener('click', () => {
+      state.acuTech = k;
+      renderPractice();
+    });
+    techBtns.appendChild(b);
+  });
+  techWrap.appendChild(techBtns);
+  box.appendChild(techWrap);
+
+  // 深度选择
+  const depthWrap = document.createElement('div');
+  depthWrap.className = 'practice-tech-wrap';
+  depthWrap.appendChild(makePracticeLabel('进针深度：'));
+  const depthBtns = document.createElement('div');
+  depthBtns.className = 'practice-tech-btns';
+  Object.keys(ACU_DEPTH).forEach((k) => {
+    const b = document.createElement('button');
+    b.className = 'practice-tech-btn' + (state.acuDepth === k ? ' active' : '');
+    b.textContent = ACU_DEPTH[k].name;
+    b.addEventListener('click', () => {
+      state.acuDepth = k;
+      renderPractice();
+    });
+    depthBtns.appendChild(b);
+  });
+  depthWrap.appendChild(depthBtns);
+  box.appendChild(depthWrap);
+
+  box.appendChild(createButton('施针', 'menu-btn primary', doAcuFree));
+
+  if (state.acuFreeFeedback) {
+    const fb = document.createElement('div');
+    fb.className = 'practice-feedback';
+    fb.innerHTML = state.acuFreeFeedback;
+    box.appendChild(fb);
+  }
+}
+
+function doAcuFree() {
+  const pt = ACU_POINTS.find((p) => p.name === state.acuSelPoint);
+  if (!pt) { toast('请先选择一个穴位。'); return; }
+  const tech = ACU_TECHNIQUES[state.acuTech] || ACU_TECHNIQUES.bu;
+  const depth = ACU_DEPTH[state.acuDepth] || ACU_DEPTH.medium;
+  const lines = [];
+  lines.push('<h3>施针反馈 · ' + escapeHtml(pt.name) + '（' + escapeHtml(pt.code) + '）</h3>');
+  lines.push('<p><b>手法：</b>' + escapeHtml(tech.name) + '。' + escapeHtml(tech.summary) + '</p>');
+  lines.push('<p><b>进针深度：</b>' + escapeHtml(depth.name) + '。' + escapeHtml(depth.note) + '</p>');
+
+  const warn = [];
+  const note = pt.note || '';
+  if (/孕妇|禁用|慎用/.test(note)) warn.push('该穴有禁忌提示（' + escapeHtml(note) + '），临床须严格注意。');
+  if (/深部|延髓|严格/.test(note)) warn.push('该穴部位特殊，针刺方向与深度须严格掌握。');
+  if (state.acuDepth === 'deep' && /头|颈|胸|背|腹|募|俞/.test(pt.location)) {
+    warn.push('此处靠近重要部位，不宜深刺，建议浅刺或中刺。');
+  }
+  if (warn.length) lines.push('<p class="practice-warn"><b>注意：</b>' + warn.join(' ') + '</p>');
+  lines.push('<p class="practice-note">本反馈仅用于学习补泻手法与取穴常识，不能替代专业诊疗；真人针刺须由具备资质的医师操作。</p>');
+  state.acuFreeFeedback = lines.join('');
+  renderPractice();
+}
+
+function renderAcuScenario(box) {
+  if (!state.acuScenario) {
+    state.acuScenario = ACU_SCENARIOS[Math.floor(Math.random() * ACU_SCENARIOS.length)];
+    state.acuScenarioPoint = '';
+    state.acuScenarioTech = '';
+    state.acuScenarioAnswered = false;
+  }
+  const s = state.acuScenario;
+  const wrap = document.createElement('div');
+  wrap.className = 'practice-scenario';
+  const h = document.createElement('h3');
+  h.textContent = '情境练习';
+  wrap.appendChild(h);
+  const q = document.createElement('p');
+  q.className = 'q-comp';
+  q.textContent = '患者：' + s.condition + '。请选择正确的穴位与补泻手法。';
+  wrap.appendChild(q);
+
+  wrap.appendChild(makePracticeLabel('选择穴位：'));
+  const plist = document.createElement('div');
+  plist.className = 'practice-tech-btns';
+  ACU_POINTS.forEach((pt) => {
+    const b = document.createElement('button');
+    b.className = 'practice-tech-btn' + (state.acuScenarioPoint === pt.name ? ' active' : '');
+    b.textContent = pt.name;
+    b.addEventListener('click', () => {
+      if (state.acuScenarioAnswered) return;
+      state.acuScenarioPoint = pt.name;
+      renderPractice();
+    });
+    plist.appendChild(b);
+  });
+  wrap.appendChild(plist);
+
+  wrap.appendChild(makePracticeLabel('选择手法：'));
+  const tlist = document.createElement('div');
+  tlist.className = 'practice-tech-btns';
+  Object.keys(ACU_TECHNIQUES).forEach((k) => {
+    const b = document.createElement('button');
+    b.className = 'practice-tech-btn' + (state.acuScenarioTech === k ? ' active' : '');
+    b.textContent = ACU_TECHNIQUES[k].name;
+    b.addEventListener('click', () => {
+      if (state.acuScenarioAnswered) return;
+      state.acuScenarioTech = k;
+      renderPractice();
+    });
+    tlist.appendChild(b);
+  });
+  wrap.appendChild(tlist);
+
+  if (!state.acuScenarioAnswered) {
+    wrap.appendChild(createButton('确认作答', 'menu-btn primary', answerAcuScenario));
+  }
+  box.appendChild(wrap);
+
+  if (state.acuScenarioAnswered) {
+    const pointOk = state.acuScenarioPoint === s.point;
+    const techOk = state.acuScenarioTech === s.technique;
+    const ok = pointOk && techOk;
+    const fb = document.createElement('div');
+    fb.className = 'practice-feedback';
+    let title;
+    if (ok) title = '✓ 完全正确';
+    else if (pointOk) title = '穴位正确，手法需再斟酌';
+    else if (techOk) title = '手法正确，穴位需再斟酌';
+    else title = '再想想';
+    const techName = (ACU_TECHNIQUES[state.acuScenarioTech] && ACU_TECHNIQUES[state.acuScenarioTech].name) || state.acuScenarioTech;
+    fb.innerHTML = '<h3>' + title + '</h3>' +
+      '<p><b>你选的：</b>' + escapeHtml(state.acuScenarioPoint) + ' · ' + escapeHtml(techName) + '</p>' +
+      '<p><b>参考：</b>' + escapeHtml(s.point) + ' · ' + escapeHtml(ACU_TECHNIQUES[s.technique].name) + '</p>' +
+      '<p>' + escapeHtml(s.explain) + '</p>';
+    box.appendChild(fb);
+    box.appendChild(createButton('换一题', 'menu-btn', () => {
+      state.acuScenario = null;
+      state.acuScenarioPoint = '';
+      state.acuScenarioTech = '';
+      state.acuScenarioAnswered = false;
+      renderPractice();
+    }));
+  }
+}
+
+function answerAcuScenario() {
+  state.acuScenarioAnswered = true;
+  renderPractice();
+}
+
 /* ---------- 提示条 ---------- */
 let toastTimer = null;
 function toast(msg) {
@@ -5599,6 +6197,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('add-back').addEventListener('click', () => showScreen('menu'));
   $('herbexam-back').addEventListener('click', () => showScreen('menu'));
   $('acu-back').addEventListener('click', () => showScreen('menu'));
+  $('practice-back').addEventListener('click', () => showScreen('menu'));
   const herbSearch = $('herb-search');
   if (herbSearch) {
     herbSearch.addEventListener('input', () => {
