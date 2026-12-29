@@ -2035,6 +2035,47 @@ const ACU_DEPTH = {
   deep: { name: '深刺', note: '进针较深，多用于肌肉丰厚处；需避开重要脏器与大血管。' },
 };
 
+/* ---------- 针灸实践 · 行针（手动操作）判定规则 ---------- */
+// 补法/泻法对应的行针手法要点；平补平泻为均匀操作，任一手法均可。
+const ACU_MANIP_RULES = {
+  nian: {
+    name: '捻转',
+    fields: ['dir', 'strength', 'speed'],
+    labels: { dir: '捻转方向', strength: '捻转轻重', speed: '捻转快慢' },
+    options: { dir: ['顺时针', '逆时针'], strength: ['轻', '重'], speed: ['慢', '快'] },
+    expect: {
+      bu: { dir: '顺时针', strength: '轻', speed: '慢' },
+      xie: { dir: '逆时针', strength: '重', speed: '快' },
+      ping: { dir: '任意', strength: '任意', speed: '任意' },
+    },
+    explain: '捻转补泻：补法顺时针、轻而慢；泻法逆时针、重而快。',
+  },
+  tishen: {
+    name: '提插',
+    fields: ['lift'],
+    labels: { lift: '提插方式' },
+    options: { lift: ['重插轻提', '轻插重提'] },
+    expect: {
+      bu: { lift: '重插轻提' },
+      xie: { lift: '轻插重提' },
+      ping: { lift: '任意' },
+    },
+    explain: '提插补泻：补法重插轻提；泻法轻插重提。',
+  },
+  yingsui: {
+    name: '迎随',
+    fields: ['dir'],
+    labels: { dir: '迎随方向' },
+    options: { dir: ['顺经', '逆经'] },
+    expect: {
+      bu: { dir: '顺经' },
+      xie: { dir: '逆经' },
+      ping: { dir: '任意' },
+    },
+    explain: '迎随补泻：顺经为补，逆经为泻。',
+  },
+};
+
 /* ---------- 针灸实践 · 情境练习 ---------- */
 const ACU_SCENARIOS = [
   { condition: '胃痛（脾胃虚寒）', point: '足三里', technique: 'bu', explain: '脾胃虚寒属虚证，宜补法。足三里为胃之下合穴，补之可温中健脾、和胃止痛。' },
@@ -2094,6 +2135,12 @@ const state = {
   acuTech: '',              // 针灸实践选择的手法（bu/xie/ping）
   acuDepth: '',             // 针灸实践选择的进针深度
   acuFreeFeedback: '',      // 针灸自由练习的施针反馈
+  acuManip: '',             // 行针手法：nian / tishen / yingsui
+  acuManipDir: '',          // 捻转方向 / 迎随方向
+  acuManipStrength: '',     // 捻转轻重
+  acuManipSpeed: '',        // 捻转快慢
+  acuManipLift: '',         // 提插方式
+  acuManipFeedback: '',     // 行针判定反馈
   acuScenario: null,        // 针灸实践当前情境
   acuScenarioPoint: '',     // 针灸情境选中的穴位
   acuScenarioTech: '',      // 针灸情境选中的手法
@@ -2531,13 +2578,13 @@ const ASK_GROUPS = {
   eyes: ['眼睛', '目', '视力', '眼花', '视物模糊', '眼干', '眼红', '迎风流泪'],
   ears: ['耳朵', '耳', '听力', '耳鸣', '耳聋', '听力下降'],
   nose: ['鼻子', '鼻', '鼻塞', '流涕', '鼻血', '嗅觉', '鼻痒', '喷嚏'],
-  mouth: ['口', '嘴', '唇', '唇色', '口腔', '溃疡', '口疮', '口苦', '口甜', '口酸', '口咸', '口淡'],
+  mouth: ['嘴', '唇', '唇色', '口腔', '溃疡', '口疮', '口苦', '口甜', '口酸', '口咸', '口淡'],
   throat: ['咽', '喉', '嗓子', '喉痒', '咽痛', '咽干', '声音嘶哑', '失音'],
   chest: ['胸', '胁', '肋', '心口', '胸闷', '胸痛', '胁痛', '肋胀'],
   stool: ['大便', '便', '拉', '腹泻', '便秘', '排便', '拉肚子', '便溏', '便稀', '下利', '便血', '黏液', '脓血'],
   urine: ['小便', '尿', '排尿', '尿色', '尿频', '尿少', '尿多', '尿痛', '尿血', '遗尿'],
   sleep: ['睡眠', '睡', '失眠', '梦', '醒', '眠', '入睡', '睡觉', '多梦', '早醒', '嗜睡', '夜尿'],
-  diet: ['吃', '饭', '胃口', '食欲', '食', '纳', '进食', '饱', '嗳气', '打嗝', '消化', '反酸', '恶心', '呕吐', '吞咽'],
+  diet: ['吃饭', '吃东西', '吃药', '进食', '饮食', '胃口', '食欲', '纳', '饱', '嗳气', '打嗝', '消化', '反酸', '恶心', '呕吐', '吞咽'],
   menstruation: ['月经', '经期', '经量', '例假', '经血', '血色', '痛经', '月经不调', '闭经', '崩漏', '带下'],
   time: ['多久', '多长时间', '什么时候', '几年', '几天', '几个月', '多长', '病史', '以前', '过去', '起病', '发病', '后来', '反复', '加重', '缓解'],
   nausea: ['恶心', '呕', '呕吐', '干呕', '反胃', '想吐', '吐'],
@@ -2733,7 +2780,7 @@ function kwWeight(t) {
 
 // 部位词表：把“问的部位”与“条目说的部位”对齐，避免部位串味（问肚子却答成头痛）
 const BODY_AREA_TERMS = {
-  '头面': ['头', '眩晕', '目眩', '眼花', '颈', '项', '眼睛', '目', '视力', '耳', '鼻子', '鼻', '嘴', '唇', '口', '咽', '喉', '嗓子'],
+  '头面': ['头', '眩晕', '目眩', '眼花', '颈', '项', '眼睛', '目', '视力', '耳', '鼻子', '鼻', '嘴', '唇', '口腔', '口里', '咽', '喉', '嗓子'],
   '胸胁': ['胸', '胁', '肋', '心口'],
   '腹部': ['腹', '肚子', '胃脘', '脘', '痞', '胀满', '肠'],
   '腰背': ['腰', '背', '脊柱', '膝'],
@@ -3591,6 +3638,7 @@ const TOPIC_DIRECT_REPLIES = {
   nausea: ['恶心这块倒没有，不想吐。', '不恶心，也没想吐。'],
   pain: ['疼痛这块倒没有，哪儿都不疼。', '没有哪儿疼，不痛。'],
   taste: ['嘴里这块没苦没臭，口味正常。', '嘴里不发苦，也没口臭。'],
+  medication: ['我平时没吃什么药，偶尔感冒才吃点感冒药。', '最近没服什么药，就吃过点维生素。', '没在吃药，也没有正在服用的药物。', '我一直没吃药，平时挺注意饮食调理的。'],
 };
 
 // 多话题时按给定优先级取第一个，保证回答紧扣所问主题
@@ -3695,34 +3743,39 @@ function sendAsk() {
   input.value = '';
 
   const c = state.currentCase;
-  const match = matchAsk(text, c);
-  let reply = '';
-  if (match) {
-    const repeated = state.askTopics.indexOf(match.index) >= 0;
-    if (!repeated) {
-      state.askTopics.push(match.index);
-      state.askCount += 1;
-      reply = speakAnswer(match.item.a, match.index);
-    } else {
-      reply = pickRandom(REPEATED_OPENERS) + match.item.a;
-    }
+  // 服药/用药问题优先截获：避免因 “吃/饭/食” 命中 diet 话题，把吃药回答成吃饭
+  const medReply = answerMedication(text);
+  if (medReply) {
+    reply = medReply;
   } else {
-    // 先让患者按普通人口吻反问/追问，避免答非所问、机械回复。
-    const counter = patientCounterReply(text);
-    if (counter) {
-      reply = counter;
-    } else if (activeGroups(text).length === 0) {
-      // 完全问不到话题：医生先解释术语，再引导患者。
-      const explain = doctorExplainTerm(text);
-      reply = explain || '您这个问题，我一时说不上来，还是问问我身上哪儿不舒服吧。';
-    } else {
-      // 有话题：优先用该病例就这个话题已录好的回答；
-      // 病例没录到这个话题时，按所问话题直接作答，不乱答、不编造别的阳性症状。
-      const near = closestAskItem(text, c);
-      if (near) {
-        reply = speakAnswer(near.item.a, near.index);
+    const match = matchAsk(text, c);
+    if (match) {
+      const repeated = state.askTopics.indexOf(match.index) >= 0;
+      if (!repeated) {
+        state.askTopics.push(match.index);
+        state.askCount += 1;
+        reply = speakAnswer(match.item.a, match.index);
       } else {
-        reply = topicReply(text, c);
+        reply = pickRandom(REPEATED_OPENERS) + match.item.a;
+      }
+    } else {
+      // 先让患者按普通人口吻反问/追问，避免答非所问、机械回复。
+      const counter = patientCounterReply(text);
+      if (counter) {
+        reply = counter;
+      } else if (activeGroups(text).length === 0) {
+        // 完全问不到话题：医生先解释术语，再引导患者。
+        const explain = doctorExplainTerm(text);
+        reply = explain || '您这个问题，我一时说不上来，还是问问我身上哪儿不舒服吧。';
+      } else {
+        // 有话题：优先用该病例就这个话题已录好的回答；
+        // 病例没录到这个话题时，按所问话题直接作答，不乱答、不编造别的阳性症状。
+        const near = closestAskItem(text, c);
+        if (near) {
+          reply = speakAnswer(near.item.a, near.index);
+        } else {
+          reply = topicReply(text, c);
+        }
       }
     }
   }
@@ -3731,6 +3784,20 @@ function sendAsk() {
   renderAskChat();
   updateAskStatus();
   input.focus();
+}
+
+// 服药/用药问题专门回答：避免因 “吃/饭/食” 命中 diet 话题，
+// 把“有没有吃药/服过什么药”错误回答成“吃饭这块跟平时差不多”。
+function answerMedication(text) {
+  if (/服药|吃药|用药|正在吃|正在服|有没有吃药|有没有服用|吃过药|服过药|在吃药|在服药|药物|正在服用|在服用|用了什么药|吃了什么药|服过什么药|有没有用药/.test(text)) {
+    return pickRandom([
+      '我平时没吃什么药，偶尔感冒才吃点感冒药。',
+      '最近没服什么药，就吃过点维生素。',
+      '没在吃药，也没有正在服用的药物。',
+      '我一直没吃药，平时挺注意饮食调理的。',
+    ]);
+  }
+  return null;
 }
 
 function appendStageBlock(parent, key, name, items, compact, caseObj) {
@@ -5777,6 +5844,15 @@ function sendPracticeAsk() {
   input.value = '';
 
   const c = consultCase();
+  // 服药/用药问题优先截获：避免因 “吃/饭/食” 命中 diet 话题，把吃药回答成吃饭
+  const medReply = answerMedication(text);
+  if (medReply) {
+    state.consultChat.push({ who: 'patient', text: medReply });
+    renderPractice();
+    const ni = $('practice-ask-input');
+    if (ni) ni.focus();
+    return;
+  }
   // 记录覆盖的问诊方面
   consultCategoryHits(text).forEach((id) => {
     const covered = consultCoveredIds();
@@ -5922,6 +5998,9 @@ function renderAcuFree(box) {
   searchWrap.appendChild(input);
   searchWrap.appendChild(clear);
   box.appendChild(searchWrap);
+  const searchCount = document.createElement('span');
+  searchCount.className = 'he-count';
+  box.appendChild(searchCount);
 
   const listBox = document.createElement('div');
   listBox.className = 'practice-point-list';
@@ -5939,6 +6018,7 @@ function renderAcuFree(box) {
       p.className = 'empty-tip';
       p.textContent = '没有找到该穴位。';
       listBox.appendChild(p);
+      searchCount.textContent = '（共 ' + ACU_POINTS.length + ' 个穴位，未匹配）';
       return;
     }
     points.forEach((pt) => {
@@ -5951,6 +6031,7 @@ function renderAcuFree(box) {
       });
       listBox.appendChild(b);
     });
+    searchCount.textContent = q ? ('找到 ' + points.length + ' 个穴位（共 ' + ACU_POINTS.length + ' 个）') : ('共 ' + ACU_POINTS.length + ' 个穴位，请从上方搜索选择');
   }
   input.addEventListener('input', paint);
   clear.addEventListener('click', () => { input.value = ''; paint(); });
@@ -6015,6 +6096,67 @@ function renderAcuFree(box) {
 
   box.appendChild(createButton('施针', 'menu-btn primary', doAcuFree));
 
+  // 手动行针面板：玩家自己选择行针手法与参数，系统判定补泻是否匹配
+  const manipWrap = document.createElement('div');
+  manipWrap.className = 'practice-tech-wrap';
+  manipWrap.appendChild(makePracticeLabel('手动行针：'));
+  const manipBtns = document.createElement('div');
+  manipBtns.className = 'practice-tech-btns';
+  Object.keys(ACU_MANIP_RULES).forEach((k) => {
+    const b = document.createElement('button');
+    b.className = 'practice-tech-btn' + (state.acuManip === k ? ' active' : '');
+    b.textContent = ACU_MANIP_RULES[k].name;
+    b.addEventListener('click', () => {
+      state.acuManip = k;
+      state.acuManipDir = '';
+      state.acuManipStrength = '';
+      state.acuManipSpeed = '';
+      state.acuManipLift = '';
+      state.acuManipFeedback = '';
+      renderPractice();
+    });
+    manipBtns.appendChild(b);
+  });
+  manipWrap.appendChild(manipBtns);
+  box.appendChild(manipWrap);
+
+  if (state.acuManip) {
+    const rule = ACU_MANIP_RULES[state.acuManip];
+    const fields = [];
+    rule.fields.forEach((field) => {
+      const label = rule.labels[field];
+      const opts = rule.options[field];
+      const wrap2 = document.createElement('div');
+      wrap2.className = 'practice-tech-wrap';
+      wrap2.appendChild(makePracticeLabel(label + '：'));
+      const btns2 = document.createElement('div');
+      btns2.className = 'practice-tech-btns';
+      const keyMap = { dir: 'acuManipDir', strength: 'acuManipStrength', speed: 'acuManipSpeed', lift: 'acuManipLift' };
+      const stateKey = keyMap[field];
+      opts.forEach((opt) => {
+        const b2 = document.createElement('button');
+        b2.className = 'practice-tech-btn' + (state[stateKey] === opt ? ' active' : '');
+        b2.textContent = opt;
+        b2.addEventListener('click', () => {
+          state[stateKey] = opt;
+          state.acuManipFeedback = '';
+          renderPractice();
+        });
+        btns2.appendChild(b2);
+      });
+      wrap2.appendChild(btns2);
+      box.appendChild(wrap2);
+    });
+    box.appendChild(createButton('行针判定', 'menu-btn primary', doAcuManip));
+  }
+
+  if (state.acuManipFeedback) {
+    const fb = document.createElement('div');
+    fb.className = 'practice-feedback';
+    fb.innerHTML = state.acuManipFeedback;
+    box.appendChild(fb);
+  }
+
   if (state.acuFreeFeedback) {
     const fb = document.createElement('div');
     fb.className = 'practice-feedback';
@@ -6043,6 +6185,52 @@ function doAcuFree() {
   if (warn.length) lines.push('<p class="practice-warn"><b>注意：</b>' + warn.join(' ') + '</p>');
   lines.push('<p class="practice-note">本反馈仅用于学习补泻手法与取穴常识，不能替代专业诊疗；真人针刺须由具备资质的医师操作。</p>');
   state.acuFreeFeedback = lines.join('');
+  renderPractice();
+}
+
+function doAcuManip() {
+  const pt = ACU_POINTS.find((p) => p.name === state.acuSelPoint);
+  if (!pt) { toast('请先选择一个穴位。'); return; }
+  if (!state.acuManip) { toast('请先选择一种行针手法。'); return; }
+  const rule = ACU_MANIP_RULES[state.acuManip];
+  if (!rule) { toast('未知的行针手法。'); return; }
+
+  // 逐项判定玩家填的参数是否符合所选手法下的补泻期望
+  let ok = 0, total = 0, detail = [];
+  rule.fields.forEach((field) => {
+    const expect = rule.expect[state.acuTech] || {};
+    const want = expect[field];
+    const got = state[field === 'dir' ? 'acuManipDir' : field === 'strength' ? 'acuManipStrength' : field === 'speed' ? 'acuManipSpeed' : field === 'lift' ? 'acuManipLift' : ''];
+    const wantLabel = rule.labels[field];
+    total += 1;
+    if (!got) {
+      detail.push('<span class="practice-warn">' + escapeHtml(wantLabel) + '：未选，请选择。</span>');
+      return;
+    }
+    if (want === '任意' || got === want) {
+      ok += 1;
+      detail.push('<span class="practice-ok">' + escapeHtml(wantLabel) + '：' + escapeHtml(got) + '（符合）</span>');
+    } else {
+      detail.push('<span class="practice-warn">' + escapeHtml(wantLabel) + '：' + escapeHtml(got) + '（期望 ' + escapeHtml(want) + '）</span>');
+    }
+  });
+
+  const judge = ok === total ? '完全正确' : (ok > 0 ? '部分正确' : '不正确');
+  const advice = ok === total
+    ? '该穴位的补泻手法参数全部匹配，行针操作合规。'
+    : ok > 0
+    ? '部分参数与所选手法的补泻要求不一致，建议对照补泻期望再调整。'
+    : '参数与所选手法的补泻要求不符，建议重新选择行针方向、轻重、快慢或提插方式。';
+
+  const lines = [];
+  lines.push('<h3>行针反馈 · ' + escapeHtml(pt.name) + '（' + escapeHtml(pt.code) + '）</h3>');
+  lines.push('<p><b>手法：</b>' + escapeHtml(rule.name) + '。</p>');
+  lines.push('<p><b>判定：</b><b class="practice-ok">' + escapeHtml(judge) + '</b>（' + ok + '/' + total + ' 项符合）</p>');
+  lines.push('<p>' + detail.join(' ') + '</p>');
+  lines.push('<p><b>建议：</b>' + escapeHtml(advice) + '</p>');
+  lines.push('<p><b>补泻要点：</b>' + escapeHtml(rule.explain) + '</p>');
+  lines.push('<p class="practice-note">行针判定仅供学习补泻手法，不能替代专业诊疗；真人针刺须由具备资质的医师操作。</p>');
+  state.acuManipFeedback = lines.join('');
   renderPractice();
 }
 
