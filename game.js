@@ -2141,6 +2141,7 @@ const state = {
   acuManipSpeed: '',        // 捻转快慢
   acuManipLift: '',         // 提插方式
   acuManipFeedback: '',     // 行针判定反馈
+  acuManipPhase: 'insert',  // 行针动画阶段：insert 进针 / manip 行针 / done 已判定
   acuScenario: null,        // 针灸实践当前情境
   acuScenarioPoint: '',     // 针灸情境选中的穴位
   acuScenarioTech: '',      // 针灸情境选中的手法
@@ -5684,11 +5685,14 @@ function openPractice() {
   state.acuScenarioTech = '';
   state.acuScenarioAnswered = false;
   state.acuFreeFeedback = '';
+  resetAcuManipState();
   renderPractice();
   showScreen('practice');
 }
 
 function renderPractice() {
+  // 重绘前先停掉上一帧行针场景的动画帧与指针监听
+  if (typeof acuManipDispose === 'function') { acuManipDispose(); acuManipDispose = null; }
   const box = $('practice-content');
   if (!box) return;
   box.innerHTML = '';
@@ -6027,6 +6031,7 @@ function renderAcuFree(box) {
       b.textContent = pt.name + '（' + pt.code + '）';
       b.addEventListener('click', () => {
         state.acuSelPoint = pt.name;
+        resetAcuManipState();
         renderPractice();
       });
       listBox.appendChild(b);
@@ -6068,6 +6073,7 @@ function renderAcuFree(box) {
     b.textContent = ACU_TECHNIQUES[k].name;
     b.addEventListener('click', () => {
       state.acuTech = k;
+      resetAcuManipState();
       renderPractice();
     });
     techBtns.appendChild(b);
@@ -6087,6 +6093,7 @@ function renderAcuFree(box) {
     b.textContent = ACU_DEPTH[k].name;
     b.addEventListener('click', () => {
       state.acuDepth = k;
+      resetAcuManipState();
       renderPractice();
     });
     depthBtns.appendChild(b);
@@ -6096,10 +6103,10 @@ function renderAcuFree(box) {
 
   box.appendChild(createButton('施针', 'menu-btn primary', doAcuFree));
 
-  // 手动行针面板：玩家自己选择行针手法与参数，系统判定补泻是否匹配
+  // 手动行针：选择行针手法后进入可操控的针灸针动画
   const manipWrap = document.createElement('div');
   manipWrap.className = 'practice-tech-wrap';
-  manipWrap.appendChild(makePracticeLabel('手动行针：'));
+  manipWrap.appendChild(makePracticeLabel('手动行针（选一种手法，亲自操控针灸针）：'));
   const manipBtns = document.createElement('div');
   manipBtns.className = 'practice-tech-btns';
   Object.keys(ACU_MANIP_RULES).forEach((k) => {
@@ -6108,11 +6115,7 @@ function renderAcuFree(box) {
     b.textContent = ACU_MANIP_RULES[k].name;
     b.addEventListener('click', () => {
       state.acuManip = k;
-      state.acuManipDir = '';
-      state.acuManipStrength = '';
-      state.acuManipSpeed = '';
-      state.acuManipLift = '';
-      state.acuManipFeedback = '';
+      resetAcuManipState();
       renderPractice();
     });
     manipBtns.appendChild(b);
@@ -6120,41 +6123,13 @@ function renderAcuFree(box) {
   manipWrap.appendChild(manipBtns);
   box.appendChild(manipWrap);
 
-  if (state.acuManip) {
-    const rule = ACU_MANIP_RULES[state.acuManip];
-    const fields = [];
-    rule.fields.forEach((field) => {
-      const label = rule.labels[field];
-      const opts = rule.options[field];
-      const wrap2 = document.createElement('div');
-      wrap2.className = 'practice-tech-wrap';
-      wrap2.appendChild(makePracticeLabel(label + '：'));
-      const btns2 = document.createElement('div');
-      btns2.className = 'practice-tech-btns';
-      const keyMap = { dir: 'acuManipDir', strength: 'acuManipStrength', speed: 'acuManipSpeed', lift: 'acuManipLift' };
-      const stateKey = keyMap[field];
-      opts.forEach((opt) => {
-        const b2 = document.createElement('button');
-        b2.className = 'practice-tech-btn' + (state[stateKey] === opt ? ' active' : '');
-        b2.textContent = opt;
-        b2.addEventListener('click', () => {
-          state[stateKey] = opt;
-          state.acuManipFeedback = '';
-          renderPractice();
-        });
-        btns2.appendChild(b2);
-      });
-      wrap2.appendChild(btns2);
-      box.appendChild(wrap2);
-    });
-    box.appendChild(createButton('行针判定', 'menu-btn primary', doAcuManip));
-  }
-
-  if (state.acuManipFeedback) {
-    const fb = document.createElement('div');
-    fb.className = 'practice-feedback';
-    fb.innerHTML = state.acuManipFeedback;
-    box.appendChild(fb);
+  if (state.acuManip && ACU_MANIP_RULES[state.acuManip]) {
+    renderAcuManipStage(box, pt, ACU_MANIP_RULES[state.acuManip]);
+  } else {
+    const tip = document.createElement('p');
+    tip.className = 'he-intro';
+    tip.textContent = '选一种行针手法后会出现动画操作台：先按住针柄向下拖动进针，再按手法左右捻转、上下提插或左右迎随，松手后系统记录你的操作，最后点「完成行针」查看判定。';
+    box.appendChild(tip);
   }
 
   if (state.acuFreeFeedback) {
@@ -6188,6 +6163,455 @@ function doAcuFree() {
   renderPractice();
 }
 
+function resetAcuManipState() {
+  state.acuManipDir = '';
+  state.acuManipStrength = '';
+  state.acuManipSpeed = '';
+  state.acuManipLift = '';
+  state.acuManipFeedback = '';
+  state.acuManipPhase = 'insert';
+}
+
+/* ---------- 针灸实践 · 行针动画（玩家操控针灸针） ---------- */
+let acuManipDispose = null;
+
+const ACU_SCENE = {
+  w: 360, h: 320,
+  cx: 180,
+  skinY: 200,
+  restY: 178,
+  depths: { shallow: 24, medium: 44, deep: 62 },
+};
+
+// 捻转：由玩家一次拖动的统计量判定 方向 / 轻重 / 快慢
+function acuManipClassifyNian(m) {
+  if (!m || m.peakDeg < 8) return null;
+  const dir = m.posDist >= m.negDist ? '顺时针' : '逆时针';
+  const strength = m.peakDeg >= 26 ? '重' : '轻';
+  const speed = m.peakRate >= 140 ? '快' : '慢';
+  return { dir: dir, strength: strength, speed: speed, peakDeg: m.peakDeg, peakRate: m.peakRate };
+}
+
+// 提插：一次拖动里向下（插）与向上（提）的平均速度比较，较快的一方为“重”
+function acuManipClassifyTishen(m) {
+  if (!m || m.downDist < 6 || m.upDist < 6 || m.downMs <= 0 || m.upMs <= 0) return null;
+  const downSpeed = m.downDist / Math.max(m.downMs, 16);
+  const upSpeed = m.upDist / Math.max(m.upMs, 16);
+  let lift;
+  if (Math.abs(downSpeed - upSpeed) / Math.max(downSpeed, upSpeed) < 0.08) {
+    lift = m.downDist >= m.upDist ? '重插轻提' : '轻插重提';
+  } else {
+    lift = downSpeed > upSpeed ? '重插轻提' : '轻插重提';
+  }
+  return { lift: lift, downSpeed: downSpeed, upSpeed: upSpeed, downDist: m.downDist, upDist: m.upDist };
+}
+
+// 迎随：向右牵为顺经，向左牵为逆经
+function acuManipClassifyYingsui(dx) {
+  if (Math.abs(dx) < 8) return null;
+  return { dir: dx > 0 ? '顺经' : '逆经', dx: dx };
+}
+
+function acuManipSvgMarkup(pt, rule, depthKey, targetDepth) {
+  const S = ACU_SCENE;
+  const depthName = (ACU_DEPTH[depthKey] || ACU_DEPTH.medium).name;
+  const guideY = S.skinY + targetDepth;
+  const isYing = rule.name === '迎随';
+  const coilLines = [-124, -117, -110, -103, -96].map((y) =>
+    '<line x1="-6" y1="' + y + '" x2="4" y2="' + (y - 5) + '" stroke="#7a5518" stroke-width="1" opacity="0.55"/>'
+  ).join('');
+  let techGuide = '';
+  if (rule.name === '捻转') {
+    techGuide = '<g class="acu-tech-guide"><text x="14" y="30" font-size="11" fill="#8a6a3a">← 逆时针（向左拖）</text><text x="346" y="30" text-anchor="end" font-size="11" fill="#8a6a3a">顺时针（向右拖）→</text></g>';
+  } else if (rule.name === '提插') {
+    techGuide = '<g class="acu-tech-guide"><text x="346" y="122" text-anchor="end" font-size="11" fill="#8a6a3a">↑ 提：向上拖（轻、慢）</text><text x="346" y="138" text-anchor="end" font-size="11" fill="#8a6a3a">↓ 插：向下拖（重、快）</text></g>';
+  }
+  return [
+    '<svg class="acu-svg" viewBox="0 0 ' + S.w + ' ' + S.h + '" role="img" aria-label="针灸行针动画：' + escapeHtml(pt.name) + '，拖动针柄操控针灸针">',
+    '  <defs>',
+    '    <linearGradient id="acuSkinGrad" x1="0" y1="0" x2="0" y2="1">',
+    '      <stop offset="0" stop-color="#f6dfc2"/><stop offset="0.5" stop-color="#eccda8"/><stop offset="1" stop-color="#dbb58c"/>',
+    '    </linearGradient>',
+    '    <linearGradient id="acuSteel" gradientUnits="userSpaceOnUse" x1="-2" y1="0" x2="2" y2="0">',
+    '      <stop offset="0" stop-color="#66757f"/><stop offset="0.45" stop-color="#eef3f6"/><stop offset="1" stop-color="#5b6a74"/>',
+    '    </linearGradient>',
+    '    <linearGradient id="acuGold" x1="0" y1="0" x2="1" y2="0">',
+    '      <stop offset="0" stop-color="#a9792b"/><stop offset="0.5" stop-color="#e8c470"/><stop offset="1" stop-color="#9c6d22"/>',
+    '    </linearGradient>',
+    '    <radialGradient id="acuGlow" cx="0.5" cy="0.5" r="0.5">',
+    '      <stop offset="0" stop-color="#e05a4a" stop-opacity="0.55"/><stop offset="1" stop-color="#e05a4a" stop-opacity="0"/>',
+    '    </radialGradient>',
+    '    <clipPath id="acuHandleClip"><rect x="-6.5" y="-134" width="13" height="44" rx="5"/></clipPath>',
+    '  </defs>',
+    '  <rect x="0" y="0" width="360" height="320" fill="#faf5e8"/>',
+    '  <line x1="26" y1="200" x2="334" y2="200" stroke="' + (isYing ? '#b3543f' : '#c9b18b') + '" stroke-width="' + (isYing ? 1.6 : 1.1) + '" stroke-dasharray="6 6" opacity="' + (isYing ? 0.9 : 0.6) + '"/>',
+    '  <path d="M18 320 L18 246 Q18 200 66 200 L294 200 Q342 200 342 246 L342 320 Z" fill="url(#acuSkinGrad)" stroke="#c7a173" stroke-width="1.2"/>',
+    '  <path d="M46 268 Q180 250 314 268" fill="none" stroke="#c79c6d" stroke-width="1" opacity="0.45"/>',
+    '  <path d="M56 298 Q180 282 304 298" fill="none" stroke="#c79c6d" stroke-width="1" opacity="0.35"/>',
+    '  <g id="acuNeedle" class="acu-needle" transform="translate(180 ' + S.restY + ')">',
+    '    <rect class="acu-needle-hit" x="-26" y="-152" width="52" height="158" fill="transparent" pointer-events="all"/>',
+    '    <line x1="0" y1="0" x2="0" y2="-92" stroke="url(#acuSteel)" stroke-width="3.4" stroke-linecap="round"/>',
+    '    <line x1="-0.7" y1="-2" x2="-0.7" y2="-90" stroke="#ffffff" stroke-width="0.8" opacity="0.5"/>',
+    '    <rect x="-6.5" y="-134" width="13" height="44" rx="5" fill="url(#acuGold)" stroke="#8a6423" stroke-width="0.8"/>',
+    '    <g id="acuCoil" clip-path="url(#acuHandleClip)">' + coilLines + '</g>',
+    '    <g id="acuKnob" transform="rotate(0 0 -137)">',
+    '      <circle cx="0" cy="-137" r="7" fill="#e2bb63" stroke="#7a5518" stroke-width="1"/>',
+    '      <line x1="0" y1="-137" x2="0" y2="-143.6" stroke="#7a2118" stroke-width="2" stroke-linecap="round"/>',
+    '    </g>',
+    '    <circle cx="0" cy="-94" r="2.2" fill="#b8862f"/>',
+    '    <text class="acu-needle-tag" x="12" y="-102" font-size="10" fill="#8a6423">针柄</text>',
+    '  </g>',
+    '  <path d="M18 320 L18 246 Q18 200 66 200 L294 200 Q342 200 342 246 L342 320 Z" fill="#f0d5b0" opacity="0.68" pointer-events="none"/>',
+    '  <circle cx="180" cy="200" r="20" fill="url(#acuGlow)"/>',
+    '  <circle class="acu-point-ring" cx="180" cy="200" r="7" fill="none" stroke="#c0392b" stroke-width="1.4"/>',
+    '  <circle cx="180" cy="200" r="3.6" fill="#c0392b"/>',
+    '  <line x1="196" y1="' + guideY + '" x2="242" y2="' + guideY + '" stroke="#8a6a3a" stroke-width="1.2" stroke-dasharray="3 4"/>',
+    '  <text x="246" y="' + (guideY + 4) + '" font-size="11" fill="#7a5c39">目标深度 · ' + escapeHtml(depthName) + '</text>',
+    '  <text x="180" y="290" text-anchor="middle" font-size="12" fill="#7c5a34">' + escapeHtml(pt.name) + ' · ' + escapeHtml(pt.meridian) + '</text>',
+    '  <text x="332" y="310" text-anchor="end" font-size="10" fill="#9a7850">施术部位示意（非真实比例）</text>',
+    '  <g class="acu-meridian-labels" opacity="' + (isYing ? 1 : 0.45) + '">',
+    '    <text x="14" y="192" font-size="11" fill="#a4482f">← 逆经</text>',
+    '    <text x="346" y="192" text-anchor="end" font-size="11" fill="#a4482f">顺经 →</text>',
+    '  </g>',
+    techGuide,
+    '</svg>',
+  ].join('\n');
+}
+
+function renderAcuManipStage(box, pt, rule) {
+  const S = ACU_SCENE;
+  const techKey = state.acuManip;
+  const depthKey = ACU_DEPTH[state.acuDepth] ? state.acuDepth : 'medium';
+  const depthName = ACU_DEPTH[depthKey].name;
+  const targetDepth = S.depths[depthKey] || S.depths.medium;
+  const targetTipY = S.skinY + targetDepth;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'acu-manip';
+
+  const hint = document.createElement('div');
+  hint.className = 'acu-hint';
+  wrap.appendChild(hint);
+
+  const scene = document.createElement('div');
+  scene.className = 'acu-scene';
+  scene.innerHTML = acuManipSvgMarkup(pt, rule, depthKey, targetDepth);
+  wrap.appendChild(scene);
+
+  const hud = document.createElement('div');
+  hud.className = 'acu-hud';
+  wrap.appendChild(hud);
+
+  const actions = document.createElement('div');
+  actions.className = 'acu-actions';
+  const resetBtn = createButton('重新行针', 'menu-btn', () => {
+    resetAcuManipState();
+    renderPractice();
+  });
+  const doneBtn = createButton('完成行针，查看判定', 'menu-btn primary', doAcuManip);
+  actions.appendChild(resetBtn);
+  actions.appendChild(doneBtn);
+  wrap.appendChild(actions);
+
+  if (state.acuManipFeedback) {
+    const fb = document.createElement('div');
+    fb.className = 'practice-feedback';
+    fb.innerHTML = state.acuManipFeedback;
+    wrap.appendChild(fb);
+  }
+  box.appendChild(wrap);
+
+  const svg = scene.querySelector('svg');
+  const needle = svg.querySelector('#acuNeedle');
+  const knob = svg.querySelector('#acuKnob');
+  const coil = svg.querySelector('#acuCoil');
+  const hit = svg.querySelector('.acu-needle-hit');
+
+  let phase = state.acuManipPhase === 'done' ? 'done' : 'insert';
+  state.acuManipPhase = phase;
+  let tipY = phase === 'done' ? targetTipY : S.restY;
+  let tilt = 0;
+  let knobDeg = 0;
+  let raf = 0;
+  let drag = null;
+  let disposed = false;
+
+  const HINT_INSERT = '① 进针：按住针柄向下拖动，把针尖送到「目标深度 · ' + depthName + '」。';
+  const HINT_MANIP = {
+    nian: '② 行针 · 捻转：按住针柄左右拖动。向右 = 顺时针，向左 = 逆时针；幅度大、动作急为「重、快」，幅度小、动作缓为「轻、慢」。',
+    tishen: '② 行针 · 提插：按住针柄上下拖动。向下为插、向上为提；插得快而重、提得慢而轻 → 重插轻提；反之 → 轻插重提。',
+    yingsui: '② 行针 · 迎随：按住针柄沿经脉方向左右牵动针身。向右 = 顺经，向左 = 逆经。',
+  };
+  const HINT_DONE = '行针完成，判定见下方。想再练一次可点「重新行针」，或换一种补泻手法。';
+
+  if (phase === 'done') {
+    doneBtn.disabled = true;
+    scene.classList.add('done');
+  }
+
+  function applyNeedle() {
+    if (tilt === 0) {
+      needle.setAttribute('transform', 'translate(' + S.cx + ' ' + tipY.toFixed(2) + ')');
+    } else {
+      needle.setAttribute('transform', 'rotate(' + tilt.toFixed(2) + ' ' + S.cx + ' ' + S.skinY + ') translate(' + S.cx + ' ' + tipY.toFixed(2) + ')');
+    }
+    knob.setAttribute('transform', 'rotate(' + knobDeg.toFixed(1) + ' 0 -137)');
+    coil.setAttribute('transform', 'translate(' + (Math.sin(knobDeg * Math.PI / 180) * 3.2).toFixed(2) + ' 0)');
+  }
+
+  function setHint(text, tone) {
+    hint.textContent = text;
+    hint.className = 'acu-hint' + (tone ? ' ' + tone : '');
+  }
+
+  function paintHud() {
+    const phaseName = phase === 'insert' ? '进针' : (phase === 'manip' ? '行针' : '已完成');
+    let text;
+    if (phase === 'insert') {
+      const entered = Math.max(0, Math.min(targetDepth, tipY - S.skinY));
+      text = '针尖入穴 ' + entered.toFixed(0) + ' / ' + targetDepth + '（' + depthName + '）';
+    } else if (techKey === 'nian') {
+      text = '方向：' + (state.acuManipDir || '—') + '　轻重：' + (state.acuManipStrength || '—') + '　快慢：' + (state.acuManipSpeed || '—');
+    } else if (techKey === 'tishen') {
+      text = '提插方式：' + (state.acuManipLift || '—');
+    } else {
+      text = '迎随方向：' + (state.acuManipDir || '—');
+    }
+    if (drag && drag.live && phase === 'manip') {
+      hud.innerHTML = '<span class="acu-chip">阶段 <b>' + phaseName + '</b></span>' +
+        '<span class="acu-chip acu-chip-wide">' + escapeHtml(text) + '</span>' +
+        '<span class="acu-chip acu-chip-live">' + escapeHtml(drag.live) + '</span>';
+      return;
+    }
+    hud.innerHTML = '<span class="acu-chip">阶段 <b>' + phaseName + '</b></span>' +
+      '<span class="acu-chip acu-chip-wide">' + escapeHtml(text) + '</span>';
+  }
+
+  function stopAnim() {
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  }
+
+  function animateValue(from, to, dur, apply) {
+    stopAnim();
+    const t0 = performance.now();
+    function step(now) {
+      if (disposed) return;
+      const p = Math.min(1, (now - t0) / dur);
+      const e = 1 - Math.pow(1 - p, 2);
+      apply(from + (to - from) * e);
+      if (p < 1) raf = requestAnimationFrame(step);
+      else raf = 0;
+    }
+    raf = requestAnimationFrame(step);
+  }
+
+  function animateTipBack() {
+    if (Math.abs(tipY - targetTipY) < 0.5) { tipY = targetTipY; applyNeedle(); return; }
+    animateValue(tipY, targetTipY, 220, (v) => { tipY = v; applyNeedle(); });
+  }
+
+  function animateTiltBack() {
+    if (Math.abs(tilt) < 0.2) { tilt = 0; applyNeedle(); return; }
+    animateValue(tilt, 0, 240, (v) => { tilt = v; applyNeedle(); });
+  }
+
+  function animateKnobBack() {
+    if (Math.abs(knobDeg) < 0.2) { knobDeg = 0; applyNeedle(); return; }
+    animateValue(knobDeg, 0, 260, (v) => { knobDeg = v; applyNeedle(); });
+  }
+
+  function setPhase(next) {
+    phase = next;
+    state.acuManipPhase = next;
+    paintHud();
+  }
+
+  function svgScale() {
+    const r = svg.getBoundingClientRect();
+    return r.width ? S.w / r.width : 1;
+  }
+
+  function onDown(e) {
+    if (disposed || phase === 'done' || drag) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    stopAnim();
+    e.preventDefault();
+    drag = {
+      id: e.pointerId,
+      startX: e.clientX, startY: e.clientY,
+      lastX: e.clientX, lastY: e.clientY, lastT: performance.now(),
+      startTipY: tipY,
+    };
+    if (phase === 'insert') {
+      drag.mode = 'insert';
+    } else if (techKey === 'nian') {
+      drag.mode = 'nian';
+      drag.posDist = 0; drag.negDist = 0;
+      drag.angle = 0; drag.peakDeg = 0; drag.peakRate = 0;
+      knobDeg = 0;
+    } else if (techKey === 'tishen') {
+      drag.mode = 'tishen';
+      drag.downDist = 0; drag.upDist = 0; drag.downMs = 0; drag.upMs = 0;
+    } else {
+      drag.mode = 'yingsui';
+      drag.finalDx = 0;
+    }
+    try { hit.setPointerCapture(e.pointerId); } catch (err) {}
+    applyNeedle();
+    paintHud();
+  }
+
+  function onMove(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.preventDefault();
+    const k = svgScale();
+    const now = performance.now();
+    const dx = (e.clientX - drag.lastX) * k;
+    const dy = (e.clientY - drag.lastY) * k;
+    const dt = Math.max(now - drag.lastT, 1);
+    drag.lastX = e.clientX; drag.lastY = e.clientY; drag.lastT = now;
+
+    if (drag.mode === 'insert') {
+      const totalDy = (e.clientY - drag.startY) * k;
+      tipY = Math.max(S.restY, Math.min(targetTipY, drag.startTipY + totalDy));
+      if (tipY >= targetTipY - 0.5) {
+        tipY = targetTipY;
+        applyNeedle();
+        drag.mode = 'insertDone';
+        setPhase('manip');
+        setHint('进针到位！松开指针，再按住针柄开始「' + rule.name + '」行针。', 'ok');
+        return;
+      }
+      applyNeedle();
+      paintHud();
+      return;
+    }
+    if (drag.mode === 'insertDone') return;
+
+    if (drag.mode === 'nian') {
+      if (Math.abs(dx) < 0.05) { paintHud(); return; }
+      drag.angle += dx;
+      drag.peakDeg = Math.max(drag.peakDeg, Math.abs(drag.angle));
+      if (dx > 0) drag.posDist += dx; else drag.negDist -= dx;
+      if (Math.abs(dx) >= 0.6) {
+        const rate = Math.abs(dx) / dt * 1000;
+        if (rate > drag.peakRate) drag.peakRate = rate;
+      }
+      knobDeg = Math.max(-54, Math.min(54, drag.angle));
+      applyNeedle();
+      drag.live = '捻转中：' + (drag.posDist >= drag.negDist ? '顺时针' : '逆时针') + '　最大幅度 ' + Math.round(drag.peakDeg) + '°';
+      paintHud();
+      return;
+    }
+
+    if (drag.mode === 'tishen') {
+      const oldTip = tipY;
+      tipY = Math.max(targetTipY - 30, Math.min(targetTipY + 10, drag.startTipY + (e.clientY - drag.startY) * k));
+      const move = tipY - oldTip;
+      if (move > 0) { drag.downDist += move; drag.downMs += dt; }
+      else if (move < 0) { drag.upDist += -move; drag.upMs += dt; }
+      applyNeedle();
+      drag.live = '提插中：插 ' + drag.downDist.toFixed(0) + ' · 提 ' + drag.upDist.toFixed(0);
+      paintHud();
+      return;
+    }
+
+    if (drag.mode === 'yingsui') {
+      const totalDx = (e.clientX - drag.startX) * k;
+      drag.finalDx = totalDx;
+      tilt = Math.max(-24, Math.min(24, totalDx * 0.42));
+      applyNeedle();
+      drag.live = '迎随中：' + (totalDx > 0 ? '向右牵（顺经）' : (totalDx < 0 ? '向左牵（逆经）' : '—'));
+      paintHud();
+      return;
+    }
+  }
+
+  function finishDrag(e) {
+    if (!drag || (e && e.pointerId !== undefined && e.pointerId !== drag.id)) return;
+    const d = drag;
+    drag = null;
+    try { hit.releasePointerCapture(d.id); } catch (err) {}
+
+    if (d.mode === 'insertDone') {
+      setHint(HINT_MANIP[techKey] || '', 'ok');
+      paintHud();
+      return;
+    }
+
+    if (d.mode === 'insert') {
+      if (phase === 'insert') {
+        if (tipY > S.skinY) {
+          setHint('针尖已刺入皮肤但还没到目标深度，继续按住针柄向下拖到「目标深度 · ' + depthName + '」。', 'warn');
+        } else {
+          setHint(HINT_INSERT);
+        }
+        paintHud();
+      }
+      return;
+    }
+
+    if (d.mode === 'nian') {
+      const r = acuManipClassifyNian({ posDist: d.posDist, negDist: d.negDist, peakDeg: d.peakDeg, peakRate: d.peakRate });
+      animateKnobBack();
+      if (!r) {
+        setHint('捻转幅度太小啦：按住针柄向一侧多捻一些（约 10 像素以上）再松手。', 'warn');
+      } else {
+        state.acuManipDir = r.dir;
+        state.acuManipStrength = r.strength;
+        state.acuManipSpeed = r.speed;
+        setHint('已记录捻转：' + r.dir + '、' + r.strength + '、' + r.speed + '。可再做一次，或点「完成行针，查看判定」。', 'ok');
+      }
+      paintHud();
+      return;
+    }
+
+    if (d.mode === 'tishen') {
+      const r = acuManipClassifyTishen({ downDist: d.downDist, downMs: d.downMs, upDist: d.upDist, upMs: d.upMs });
+      animateTipBack();
+      if (!r) {
+        setHint('提插要一上一下：按住针柄先向下插、再向上提，各移动约 10 像素以上。', 'warn');
+      } else {
+        state.acuManipLift = r.lift;
+        setHint('已记录提插：' + r.lift + '（插 ' + r.downDist.toFixed(0) + '、提 ' + r.upDist.toFixed(0) + '）。可再做一次，或点「完成行针，查看判定」。', 'ok');
+      }
+      paintHud();
+      return;
+    }
+
+    if (d.mode === 'yingsui') {
+      const r = acuManipClassifyYingsui(d.finalDx);
+      animateTiltBack();
+      if (!r) {
+        setHint('牵动幅度太小：按住针柄向左或向右牵动约 10 像素以上。', 'warn');
+      } else {
+        state.acuManipDir = r.dir;
+        setHint('已记录迎随：' + r.dir + '。可再做一次，或点「完成行针，查看判定」。', 'ok');
+      }
+      paintHud();
+      return;
+    }
+  }
+
+  hit.addEventListener('pointerdown', onDown);
+  hit.addEventListener('pointermove', onMove);
+  hit.addEventListener('pointerup', finishDrag);
+  hit.addEventListener('pointercancel', finishDrag);
+  hit.addEventListener('lostpointercapture', finishDrag);
+
+  acuManipDispose = function () {
+    disposed = true;
+    stopAnim();
+    drag = null;
+  };
+
+  if (phase === 'insert') setHint(HINT_INSERT);
+  else if (phase === 'done') setHint(HINT_DONE, 'ok');
+  else setHint(HINT_MANIP[techKey] || '', 'ok');
+  applyNeedle();
+  paintHud();
+}
+
 function doAcuManip() {
   const pt = ACU_POINTS.find((p) => p.name === state.acuSelPoint);
   if (!pt) { toast('请先选择一个穴位。'); return; }
@@ -6195,16 +6619,23 @@ function doAcuManip() {
   const rule = ACU_MANIP_RULES[state.acuManip];
   if (!rule) { toast('未知的行针手法。'); return; }
 
-  // 逐项判定玩家填的参数是否符合所选手法下的补泻期望
+  const keyMap = { dir: 'acuManipDir', strength: 'acuManipStrength', speed: 'acuManipSpeed', lift: 'acuManipLift' };
+  const gotAny = rule.fields.some((f) => !!state[keyMap[f]]);
+  if (!gotAny) {
+    toast('还没行针：先在动画里按住针柄拖动，完成' + rule.name + '动作。');
+    return;
+  }
+
+  // 逐项判定玩家实际操作出的参数是否符合所选手法下的补泻期望
   let ok = 0, total = 0, detail = [];
   rule.fields.forEach((field) => {
     const expect = rule.expect[state.acuTech] || {};
     const want = expect[field];
-    const got = state[field === 'dir' ? 'acuManipDir' : field === 'strength' ? 'acuManipStrength' : field === 'speed' ? 'acuManipSpeed' : field === 'lift' ? 'acuManipLift' : ''];
+    const got = state[keyMap[field]] || '';
     const wantLabel = rule.labels[field];
     total += 1;
     if (!got) {
-      detail.push('<span class="practice-warn">' + escapeHtml(wantLabel) + '：未选，请选择。</span>');
+      detail.push('<span class="practice-warn">' + escapeHtml(wantLabel) + '：未完成，请按手法拖动针柄。</span>');
       return;
     }
     if (want === '任意' || got === want) {
@@ -6215,22 +6646,25 @@ function doAcuManip() {
     }
   });
 
+  const techName = ACU_TECHNIQUES[state.acuTech] ? ACU_TECHNIQUES[state.acuTech].name : '所选补泻';
   const judge = ok === total ? '完全正确' : (ok > 0 ? '部分正确' : '不正确');
+  const judgeCls = ok === total ? 'practice-ok' : 'practice-warn';
   const advice = ok === total
-    ? '该穴位的补泻手法参数全部匹配，行针操作合规。'
+    ? '你的行针操作与' + techName + '的要求相符，补泻手法合规。'
     : ok > 0
-    ? '部分参数与所选手法的补泻要求不一致，建议对照补泻期望再调整。'
-    : '参数与所选手法的补泻要求不符，建议重新选择行针方向、轻重、快慢或提插方式。';
+    ? '部分操作与' + techName + '的补泻要求不一致，对照下面的补泻要点再练一次。'
+    : '操作与' + techName + '的补泻要求相反，点「重新行针」按要点再做一次。';
 
   const lines = [];
   lines.push('<h3>行针反馈 · ' + escapeHtml(pt.name) + '（' + escapeHtml(pt.code) + '）</h3>');
-  lines.push('<p><b>手法：</b>' + escapeHtml(rule.name) + '。</p>');
-  lines.push('<p><b>判定：</b><b class="practice-ok">' + escapeHtml(judge) + '</b>（' + ok + '/' + total + ' 项符合）</p>');
+  lines.push('<p><b>补泻手法：</b>' + escapeHtml(techName) + '　<b>行针手法：</b>' + escapeHtml(rule.name) + '</p>');
+  lines.push('<p><b>判定：</b><b class="' + judgeCls + '">' + escapeHtml(judge) + '</b>（' + ok + '/' + total + ' 项符合）</p>');
   lines.push('<p>' + detail.join(' ') + '</p>');
   lines.push('<p><b>建议：</b>' + escapeHtml(advice) + '</p>');
   lines.push('<p><b>补泻要点：</b>' + escapeHtml(rule.explain) + '</p>');
-  lines.push('<p class="practice-note">行针判定仅供学习补泻手法，不能替代专业诊疗；真人针刺须由具备资质的医师操作。</p>');
+  lines.push('<p class="practice-note">本操作台仅供学习补泻手法，不能替代专业诊疗；真人针刺须由具备资质的医师操作，请勿自行施针。</p>');
   state.acuManipFeedback = lines.join('');
+  state.acuManipPhase = 'done';
   renderPractice();
 }
 

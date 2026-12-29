@@ -668,6 +668,23 @@
   .practice-warn { color: #c0392b !important; }
   .practice-note { color: #8a7a5e !important; font-size: 13px !important; }
   .practice-ok { color: #2e7d32 !important; font-weight: bold; }
+  /* 行针动画操作台 */
+  .acu-manip { margin-top: 14px; }
+  .acu-hint { font-size: 13.5px; line-height: 1.7; color: var(--ink-light); background: rgba(255,255,255,.7); border-left: 3px solid var(--accent); border-radius: 4px; padding: 8px 12px; margin-bottom: 8px; }
+  .acu-hint.ok { border-left-color: #2e7d32; }
+  .acu-hint.warn { border-left-color: #c0392b; color: #8a3a2e; }
+  .acu-scene { max-width: 420px; margin: 0 auto; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #faf5e8; }
+  .acu-svg { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
+  .acu-needle-hit { cursor: grab; touch-action: none; }
+  .acu-needle-hit:active { cursor: grabbing; }
+  .acu-point-ring { animation: acuPointPulse 2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes acuPointPulse { 0% { transform: scale(.8); opacity: .9; } 100% { transform: scale(2.2); opacity: 0; } }
+  .acu-hud { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; max-width: 420px; margin-left: auto; margin-right: auto; }
+  .acu-chip { font-size: 13px; padding: 5px 10px; border-radius: 4px; background: rgba(255,255,255,.75); border: 1px solid var(--border); color: var(--ink-light); }
+  .acu-chip b { color: var(--accent-deep); font-weight: normal; }
+  .acu-chip-live { border-color: var(--accent); color: #6b4a1e; }
+  .acu-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; max-width: 420px; margin-left: auto; margin-right: auto; }
+  .acu-manip .practice-feedback { margin-top: 12px; }
 
 
 
