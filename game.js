@@ -7218,11 +7218,23 @@ function answerCuppingQuiz(picked) {
 /* ---------- 手动拔罐（交互模拟，非真实操作） ---------- */
 
 const CUPPING_PARTS = [
-  { name: '肩背', note: '肌肉丰厚，常用于风寒湿痹、肩颈痛', risk: '低', good: true },
+  { name: '肩背', note: '肌肉丰厚，常用于风寒湿痹、肩颈痛、感冒', risk: '低', good: true },
   { name: '腰骶', note: '腰为肾之府，常用于腰腿痛', risk: '低', good: true },
   { name: '腹部', note: '中脘、天枢等；壁薄，需轻吸短留', risk: '中', good: false },
   { name: '四肢', note: '肌肉或脂肪较厚处可走罐', risk: '中', good: true },
   { name: '骨突/皮肤薄处', note: '骨突明显、皮肤薄、血管浅表，不宜强吸', risk: '高', good: false },
+];
+
+// 画布模拟用：人体背部/前臂示意图上的关键点（仅示意，不作诊断依据）
+const CUPPING_CANVAS_POINTS = [
+  { id: 'dazhui', name: '大椎', part: '肩背', risk: '低', good: true, note: '背中线第 7 椎棘突下；风寒湿痹、感冒、肩颈痛' },
+  { id: 'lungshu', name: '肺俞', part: '肩背', risk: '低', good: true, note: '第 3 椎棘突下旁 1.5 寸；咳嗽、哮喘' },
+  { id: 'shanyu', name: '肾俞', part: '腰骶', risk: '低', good: true, note: '第 2 腰椎棘突下旁 1.5 寸；腰腿痛' },
+  { id: 'xianzhu', name: '膈俞', part: '腰骶', risk: '中', good: true, note: '第 7 椎棘突下旁 1.5 寸；胃脘痛、胸闷' },
+  { id: 'zhongwan', name: '中脘', part: '腹部', risk: '中', good: false, note: '胸骨与脐连线中点；胃脘痛，腹壁薄需轻吸短留' },
+  { id: 'tiantu', name: '天枢', part: '腹部', risk: '中', good: false, note: '脐旁 2 寸；泄泻，脐中（神阙）不留罐' },
+  { id: 'guanyuan', name: '关元', part: '腹部', risk: '高', good: false, note: '脐下 3 寸；孕妇腹部禁用，经期量多者慎用' },
+  { id: 'yanglingquan', name: '阳陵泉', part: '四肢', risk: '中', good: true, note: '胫骨外上方、膝盖下 7 寸；膝痛、湿痹' },
 ];
 
 function openCuppingManual() {
@@ -7233,18 +7245,172 @@ function openCuppingManual() {
 
 function renderCuppingManual(box) {
   const m = state.cuppingManual;
-  if (!m) { state.cuppingManual = { step: 'part', point: null, tool: null, suction: 'medium', minutes: 10, done: false, result: null }; renderCupping(); return; }
+  if (!m) { state.cuppingManual = { step: 'part', point: null, tool: null, suction: 'medium', minutes: 10, done: false, result: null, canvas: null }; renderCupping(); return; }
 
   const wrap = document.createElement('div');
   wrap.className = 'cup-manual';
 
   if (m.step === 'part') renderCuppingManualStep1(wrap, m);
+  else if (m.step === 'canvas') renderCuppingManualCanvas(wrap, m);
   else if (m.step === 'tool') renderCuppingManualStep2(wrap, m);
   else if (m.step === 'time') renderCuppingManualStep3(wrap, m);
   else if (m.step === 'apply') renderCuppingManualStep4(wrap, m);
   else renderCuppingManualStep5(wrap, m);
   box.appendChild(wrap);
 }
+
+// 插入到 cuppingManualJudge 之前
+const CUPPING_CANVAS_WIDTH = 520;
+const CUPPING_CANVAS_HEIGHT = 320;
+
+function renderCuppingManualCanvas(wrap, m) {
+  const blk = cuppingBlock('', '<h3>手动拔罐 · 第 2 步：在人体图上点选施罐部位</h3><p style="font-size:14px;">已选部位：<b>' + escapeHtml(m.point) + '</b>。请在下方人体示意图上点击穴位放置罐具（可放置多罐），点击已放置的罐可移除。放置完毕后点击「下一步」。</p>');
+  wrap.appendChild(blk);
+
+  const canvasWrap = document.createElement('div');
+  canvasWrap.className = 'cup-canvas-wrap';
+  const canvas = document.createElement('canvas');
+  canvas.width = CUPPING_CANVAS_WIDTH;
+  canvas.height = CUPPING_CANVAS_HEIGHT;
+  canvas.className = 'cup-canvas';
+  canvasWrap.appendChild(canvas);
+  wrap.appendChild(canvasWrap);
+
+  const tip = document.createElement('div');
+  tip.className = 'cup-canvas-tip';
+  tip.textContent = '点击图上穴位放置罐具；点击已放置的罐移除。';
+  wrap.appendChild(tip);
+
+  const ctx = canvas.getContext('2d');
+  const pts = CUPPING_CANVAS_POINTS.filter(p => p.part === m.point);
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // 背景：浅纸色
+    ctx.fillStyle = '#f7f3ec';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // 人体轮廓（示意）：头+颈+肩+躯干，督脉中线与膀胱经两侧
+    ctx.strokeStyle = '#b8a88e';
+    ctx.lineWidth = 1.4;
+    ctx.lineCap = 'round';
+    const cx = canvas.width / 2;
+    const cy = canvas.height * 0.5;
+
+    // 躯干
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, canvas.width * 0.26, canvas.height * 0.42, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // 肩部
+    ctx.beginPath();
+    ctx.ellipse(cx - canvas.width * 0.20, canvas.height * 0.26, canvas.width * 0.10, canvas.height * 0.09, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + canvas.width * 0.20, canvas.height * 0.26, canvas.width * 0.10, canvas.height * 0.09, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // 颈部
+    ctx.beginPath();
+    ctx.moveTo(cx - canvas.width * 0.04, canvas.height * 0.16);
+    ctx.lineTo(cx - canvas.width * 0.04, canvas.height * 0.24);
+    ctx.lineTo(cx + canvas.width * 0.04, canvas.height * 0.24);
+    ctx.lineTo(cx + canvas.width * 0.04, canvas.height * 0.16);
+    ctx.closePath();
+    ctx.stroke();
+    // 头部
+    ctx.beginPath();
+    ctx.arc(cx, canvas.height * 0.11, canvas.width * 0.06, 0, Math.PI * 2);
+    ctx.stroke();
+    // 督脉中线
+    ctx.beginPath();
+    ctx.moveTo(cx, canvas.height * 0.17);
+    ctx.lineTo(cx, canvas.height * 0.82);
+    ctx.stroke();
+    // 膀胱经两侧（背俞穴所在）
+    ctx.beginPath();
+    ctx.moveTo(cx - canvas.width * 0.13, canvas.height * 0.26);
+    ctx.lineTo(cx - canvas.width * 0.13, canvas.height * 0.82);
+    ctx.moveTo(cx + canvas.width * 0.13, canvas.height * 0.26);
+    ctx.lineTo(cx + canvas.width * 0.13, canvas.height * 0.82);
+    ctx.stroke();
+
+    // 穴位点
+    pts.forEach(p => {
+      const pos = pointPos(p.id);
+      const placed = m.canvas.marks.find(x => x.id === p.id);
+      const riskColor = p.risk === '低' ? '#4a7c59' : p.risk === '中' ? '#a86a1c' : '#9e3b32';
+
+      // 穴位外环
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 10, 0, Math.PI * 2);
+      ctx.fillStyle = placed ? '#ffffff' : '#f7f3ec';
+      ctx.fill();
+      ctx.strokeStyle = riskColor;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // 穴位内点
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, placed ? 6 : 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = riskColor;
+      ctx.fill();
+
+      // 穴位名称标签
+      ctx.fillStyle = '#5a5048';
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.name, pos.x, pos.y - 16);
+
+      if (placed) {
+        ctx.fillStyle = '#fff';
+        ctx.font = '9px sans-serif';
+        ctx.fillText('罐', pos.x, pos.y + 3);
+      }
+    });
+  }
+
+  function pointPos(id) {
+    const idx = pts.findIndex(p => p.id === id);
+    const row = Math.floor(idx / 2);
+    const col = idx % 2;
+    const x = canvas.width * (0.35 + col * 0.30);
+    const y = canvas.height * (0.25 + row * 0.18);
+    return { x, y };
+  }
+
+  function hitTest(mx, my) {
+    for (const p of pts) {
+      const pos = pointPos(p.id);
+      const d = Math.hypot(mx - pos.x, my - pos.y);
+      if (d < 14) return p;
+    }
+    return null;
+  }
+
+  canvas.addEventListener('click', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+    const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+    const p = hitTest(mx, my);
+    if (!p) return;
+    const existing = m.canvas.marks.find(x => x.id === p.id);
+    if (existing) {
+      m.canvas.marks = m.canvas.marks.filter(x => x.id !== p.id);
+      tip.textContent = '已移除 ' + p.name + ' 处的罐具。';
+    } else {
+      m.canvas.marks.push({ id: p.id, name: p.name, part: p.part, risk: p.risk, good: p.good });
+      tip.textContent = '已在 ' + p.name + ' 处放置罐具。';
+    }
+    draw();
+  });
+
+  draw();
+
+  const info = document.createElement('div');
+  info.className = 'cup-block cup-ok';
+  info.innerHTML = '<h3>放置说明</h3><p>绿色点为风险较低、肌肉丰厚处；橙色点为风险中等；红色点为高风险（骨突/皮肤薄/血管丰富）。点击穴位放置罐具，可放置多罐；点击已放置的罐可移除。放置完毕后点击「下一步」。</p>';
+  wrap.appendChild(info);
+
+  cuppingManualNav(wrap, { label: '← 上一步', fn: function () { m.step = 'part'; renderCupping(); } }, { label: '下一步：选罐具 →', fn: function () { m.step = 'tool'; renderCupping(); } });
+}
+
 
 function cuppingManualNav(wrap, prev, next) {
   const row = document.createElement('div');
@@ -7268,8 +7434,9 @@ function renderCuppingManualStep1(wrap, m) {
     card.addEventListener('click', () => {
       m.point = p.name;
       m.result = null;
+      m.canvas = { marks: [], selectedTool: null };
       if (cuppingManualTimer) { clearTimeout(cuppingManualTimer); cuppingManualTimer = null; }
-      m.step = 'tool';
+      m.step = 'canvas';
       renderCupping();
     });
     grid.appendChild(card);
@@ -7348,74 +7515,242 @@ function renderCuppingManualStep3(wrap, m) {
 }
 
 function renderCuppingManualStep4(wrap, m) {
-  const blk = cuppingBlock('', '<h3>手动拔罐 · 第 4 步：吸附与留罐</h3><p style="font-size:14px;">部位：<b>' + escapeHtml(m.point) + '</b>，罐具：<b>' + escapeHtml(m.tool) + '</b>，负压：<b>' + (m.suction === 'light' ? '轻吸' : m.suction === 'medium' ? '中吸' : '重吸') + '</b>，留罐：<b>' + m.minutes + ' 分钟</b>。</p>');
+  const blk = cuppingBlock('', '<h3>手动拔罐 · 第 4 步：吸附与留罐</h3><p style="font-size:14px;">部位：<b>' + escapeHtml(m.point) + '</b>，罐具：<b>' + escapeHtml(m.tool) + '</b>，负压：<b>' + (m.suction === 'light' ? '轻吸' : m.suction === 'medium' ? '中吸' : '重吸') + '</b>，留罐：<b>' + m.minutes + ' 分钟</b>。已放置罐具：<b>' + ((m.canvas && m.canvas.marks && m.canvas.marks.length) ? m.canvas.marks.map(x => x.name).join('、') : '无') + '</b>。</p>');
   wrap.appendChild(blk);
 
-  const stage = document.createElement('div');
-  stage.className = 'cup-sim-stage';
-  const mark = document.createElement('div');
-  mark.className = 'cup-mark is-running';
-  mark.textContent = '吸附留罐中…';
-  stage.appendChild(mark);
-  const res = document.createElement('div');
-  res.className = 'cup-sim-result';
-  res.innerHTML = '<b>留罐进行中…</b><br>留罐期间应观察局部与全身反应；若出现灼痛、头晕、心慌等应立即起罐。';
-  stage.appendChild(res);
-  wrap.appendChild(stage);
+  const canvasWrap = document.createElement('div');
+  canvasWrap.className = 'cup-canvas-wrap';
+  const canvas = document.createElement('canvas');
+  canvas.width = CUPPING_CANVAS_WIDTH;
+  canvas.height = CUPPING_CANVAS_HEIGHT;
+  canvas.className = 'cup-canvas';
+  canvasWrap.appendChild(canvas);
+  wrap.appendChild(canvasWrap);
 
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'menu-btn primary cup-start-btn';
-  btn.textContent = m.done ? '重新拔罐' : '▶ 吸附并开始留罐';
-  btn.addEventListener('click', () => {
-    if (cuppingManualTimer) clearTimeout(cuppingManualTimer);
+  const tip = document.createElement('div');
+  tip.className = 'cup-canvas-tip';
+  tip.textContent = '吸附中…';
+  wrap.appendChild(tip);
+
+  const ctx = canvas.getContext('2d');
+  const cx = canvas.width / 2;
+  const cy = canvas.height * 0.5;
+
+  function drawBody() {
+    ctx.strokeStyle = '#b8a88e';
+    ctx.lineWidth = 1.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, canvas.width * 0.26, canvas.height * 0.42, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(cx - canvas.width * 0.20, canvas.height * 0.26, canvas.width * 0.10, canvas.height * 0.09, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + canvas.width * 0.20, canvas.height * 0.26, canvas.width * 0.10, canvas.height * 0.09, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - canvas.width * 0.04, canvas.height * 0.16);
+    ctx.lineTo(cx - canvas.width * 0.04, canvas.height * 0.24);
+    ctx.lineTo(cx + canvas.width * 0.04, canvas.height * 0.24);
+    ctx.lineTo(cx + canvas.width * 0.04, canvas.height * 0.16);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, canvas.height * 0.11, canvas.width * 0.06, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#f7f3ec';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    drawBody();
+
+    const pts = (m.canvas && m.canvas.marks) ? m.canvas.marks : [];
+    pts.forEach(mk => {
+      const pt = CUPPING_CANVAS_POINTS.find(p => p.id === mk.id);
+      if (!pt) return;
+      const pidx = pts.findIndex(x => x.id === pt.id);
+      const row = Math.floor(pidx / 2);
+      const col = pidx % 2;
+      const x = canvas.width * (0.35 + col * 0.30);
+      const y = canvas.height * (0.25 + row * 0.18);
+      ctx.beginPath();
+      ctx.arc(x, y, 22, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(124, 82, 54, .25)';
+      ctx.fill();
+      ctx.strokeStyle = mk.risk === '高' ? '#9e3b32' : '#6f4b2e';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#5a5048';
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(mk.name, x, y - 26);
+    });
+
+    if (m.cuppingLeftSec != null) {
+      ctx.fillStyle = '#9e3b32';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('留罐倒计时 ' + m.cuppingLeftSec + ' 秒', cx, cy + canvas.height * 0.30);
+    }
+  }
+
+  const btnWrap = document.createElement('div');
+  btnWrap.className = 'cup-nav';
+  btnWrap.style.justifyContent = 'center';
+  const startBtn = document.createElement('button');
+  startBtn.type = 'button';
+  startBtn.className = 'menu-btn primary cup-start-btn';
+  startBtn.textContent = (m.canvas && m.canvas.marks && m.canvas.marks.length) ? '▶ 吸附并开始留罐（' + m.canvas.marks.length + ' 罐）' : '▶ 吸附并开始留罐（暂无罐具）';
+  startBtn.disabled = !(m.canvas && m.canvas.marks && m.canvas.marks.length);
+  let tick = null;
+  startBtn.addEventListener('click', () => {
+    if (!m.canvas || !m.canvas.marks || !m.canvas.marks.length) { toast('请先在人体图上点选穴位放置罐具'); return; }
+    if (cuppingManualTimer) clearInterval(cuppingManualTimer);
     m.done = false;
+    m.cuppingLeftSec = Math.min(m.minutes, 10);
     m.step = 'apply';
     renderCupping();
-    cuppingManualTimer = setTimeout(() => {
-      cuppingManualTimer = null;
-      if (!state.cuppingManual || state.cuppingManual.step !== 'apply') return;
-      state.cuppingManual.done = true;
-      state.cuppingManual.result = cuppingManualJudge(state.cuppingManual);
-      state.cuppingManual.step = 'done';
-      if (state.screen === 'cupping' && state.cuppingMode === 'manual') renderCupping();
-    }, 1500);
+    tip.textContent = '留罐中，请勿移动罐具…';
+    cuppingManualTimer = setInterval(() => {
+      if (!state.cuppingManual || state.cuppingManual.step !== 'apply') { clearInterval(cuppingManualTimer); cuppingManualTimer = null; return; }
+      m.cuppingLeftSec--;
+      if (m.cuppingLeftSec <= 0) {
+        clearInterval(cuppingManualTimer);
+        cuppingManualTimer = null;
+        state.cuppingManual.done = true;
+        state.cuppingManual.result = cuppingManualJudge(state.cuppingManual);
+        state.cuppingManual.step = 'done';
+        if (state.screen === 'cupping' && state.cuppingMode === 'manual') renderCupping();
+        return;
+      }
+      renderCupping();
+    }, 1000);
+    tick = cuppingManualTimer;
   });
-  wrap.appendChild(btn);
+  btnWrap.appendChild(startBtn);
+  wrap.appendChild(btnWrap);
+
+  draw();
 }
 
 function cuppingManualJudge(m) {
   const heavy = m.suction === 'heavy';
   const highMin = m.minutes >= 20;
-  const riskyPart = m.point === '骨突/皮肤薄处' || m.point === '腹部';
-  const score = (heavy ? 3 : m.suction === 'medium' ? 2 : 1) + (m.minutes === 5 ? 1 : m.minutes === 10 ? 2 : m.minutes === 15 ? 3 : 4) + (riskyPart ? 2 : 0);
-  if (score >= 9) {
-    return { level: 'danger', title: '深紫 · 超时/水疱风险', verdict: '罐印深紫、超时，易起水疱、破溃、感染，必须避免。', desc: '重负压、长留罐叠加皮肤薄或高风险部位，易造成局部损伤。应立即起罐，出现水疱或破溃需保持清洁、避免自行挑破，必要时就医处理。' };
+  const marks = (m.canvas && m.canvas.marks) ? m.canvas.marks : [];
+  const riskyCount = marks.filter(x => !x.good).length;
+  const highRisk = marks.some(x => x.risk === '高');
+  const score = (heavy ? 3 : m.suction === 'medium' ? 2 : 1) + (m.minutes === 5 ? 1 : m.minutes === 10 ? 2 : m.minutes === 15 ? 3 : 4) + (riskyCount * 2) + (highRisk ? 2 : 0) + (marks.length >= 4 ? 1 : 0);
+  const marksDesc = marks.length ? marks.map(x => x.name).join('、') : '无';
+  if (score >= 10) {
+    return { level: 'danger', title: '深紫 · 超时/水疱风险', verdict: '罐印深紫、超时，易起水疱、破溃、感染，必须避免。', desc: '重负压、长留罐叠加皮肤薄或高风险部位（' + marksDesc + '），易造成局部损伤。应立即起罐，出现水疱或破溃需保持清洁、避免自行挑破，必要时就医处理。' };
   }
-  if (score >= 6) {
-    return { level: 'warn', title: '紫红偏暗 · 偏强', verdict: '罐印紫红偏暗，接近常规留罐上限，需密切观察。', desc: '留罐偏长或负压偏强。建议缩短时长、降低负压，儿童、年老体弱及皮肤敏感者应控制在 5–10 分钟。' };
+  if (score >= 7) {
+    return { level: 'warn', title: '紫红偏暗 · 偏强', verdict: '罐印紫红偏暗，接近常规留罐上限，需密切观察。', desc: '留罐偏长或负压偏强，或施罐部位风险较高（' + marksDesc + '）。建议缩短时长、降低负压，儿童、年老体弱及皮肤敏感者应控制在 5–10 分钟。' };
   }
-  return { level: 'safe', title: '淡红至潮红 · 常规', verdict: '罐印淡红至潮红，属常规留罐反应。', desc: '留罐时间与负压在常规范围内。起罐后局部潮红一般 3–7 天逐渐吸收，注意保暖、避免立即洗冷水澡与用力搓揉。' };
+  return { level: 'safe', title: '淡红至潮红 · 常规', verdict: '罐印淡红至潮红，属常规留罐反应。', desc: '留罐时间与负压在常规范围内，施罐部位风险较低（' + marksDesc + '）。起罐后局部潮红一般 3–7 天逐渐吸收，注意保暖、避免立即洗冷水澡与用力搓揉。' };
 }
 
 function renderCuppingManualStep5(wrap, m) {
   const info = m.result || { level: 'safe', title: '淡红至潮红 · 常规', verdict: '罐印淡红至潮红，属常规留罐反应。', desc: '请按操作流程起罐。' };
-  const blk = cuppingBlock('', '<h3>手动拔罐 · 第 5 步：起罐与罐印</h3><p style="font-size:14px;">已吸附并留罐 <b>' + m.minutes + ' 分钟</b>。模拟起罐，查看罐印与护理提示。</p>');
+  const marks = (m.canvas && m.canvas.marks) ? m.canvas.marks : [];
+  const blk = cuppingBlock('', '<h3>手动拔罐 · 第 5 步：起罐与罐印评价</h3><p style="font-size:14px;">已吸附并留罐 <b>' + m.minutes + ' 分钟</b>，罐具 <b>' + escapeHtml(m.tool) + '</b>，负压 <b>' + (m.suction === 'light' ? '轻吸' : m.suction === 'medium' ? '中吸' : '重吸') + '</b>。模拟起罐，查看罐印与专业评价。</p>');
   wrap.appendChild(blk);
 
-  const stage = document.createElement('div');
-  stage.className = 'cup-sim-stage';
-  const mark = document.createElement('div');
-  mark.className = 'cup-mark min' + m.minutes + (info.level === 'danger' ? ' danger' : info.level === 'warn' ? ' warn' : '');
-  mark.textContent = m.minutes + ' 分钟';
-  stage.appendChild(mark);
-  const res = document.createElement('div');
-  res.className = 'cup-sim-result';
-  res.innerHTML = '<b>' + m.minutes + ' 分钟 · ' + escapeHtml(info.title) + '</b><br><span class="' + (info.level === 'danger' ? 'cup-bad' : info.level === 'warn' ? 'cup-mid' : 'cup-ok') + '">' + escapeHtml(info.verdict) + '</span><br>' + escapeHtml(info.desc);
-  stage.appendChild(res);
-  wrap.appendChild(stage);
+  const canvasWrap = document.createElement('div');
+  canvasWrap.className = 'cup-canvas-wrap';
+  const canvas = document.createElement('canvas');
+  canvas.width = CUPPING_CANVAS_WIDTH;
+  canvas.height = CUPPING_CANVAS_HEIGHT;
+  canvas.className = 'cup-canvas';
+  canvasWrap.appendChild(canvas);
+  wrap.appendChild(canvasWrap);
 
-  const warn = cuppingBlock('cup-warn', '<h3>安全底线</h3><p>本步为交互模拟，罐印仅供示意，不替代真实诊疗。火罐、刺络拔罐、药罐、针罐等须由专业医护操作；出现水疱、破溃、红肿热痛加重或全身不适，应立即停止并就医。</p>');
+  const legend = document.createElement('div');
+  legend.className = 'cup-canvas-legend';
+  legend.innerHTML = '<span><i class="g"></i>低风险</span><span><i class="m"></i>中风险</span><span><i class="b"></i>高风险</span>';
+  wrap.appendChild(legend);
+
+  const ctx = canvas.getContext('2d');
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#f7f3ec';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = '#b8a88e';
+    ctx.lineWidth = 1.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    const cx = canvas.width / 2;
+    const cy = canvas.height * 0.5;
+    ctx.ellipse(cx, cy, canvas.width * 0.26, canvas.height * 0.42, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(cx - canvas.width * 0.20, canvas.height * 0.26, canvas.width * 0.10, canvas.height * 0.09, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + canvas.width * 0.20, canvas.height * 0.26, canvas.width * 0.10, canvas.height * 0.09, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - canvas.width * 0.04, canvas.height * 0.16);
+    ctx.lineTo(cx - canvas.width * 0.04, canvas.height * 0.24);
+    ctx.lineTo(cx + canvas.width * 0.04, canvas.height * 0.24);
+    ctx.lineTo(cx + canvas.width * 0.04, canvas.height * 0.16);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, canvas.height * 0.11, canvas.width * 0.06, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const riskColor = (r) => r === '低' ? '#4a7c59' : r === '中' ? '#a86a1c' : '#9e3b32';
+    const ink = (lvl) => lvl === 'danger' ? '#6d2b4f' : lvl === 'warn' ? '#8a4265' : '#b46680';
+    (m.canvas && m.canvas.marks ? m.canvas.marks : []).forEach((mk, i) => {
+      const pt = CUPPING_CANVAS_POINTS.find(p => p.id === mk.id);
+      if (!pt) return;
+      const row = Math.floor(i / 2);
+      const col = i % 2;
+      const x = canvas.width * (0.35 + col * 0.30);
+      const y = canvas.height * (0.25 + row * 0.18);
+      ctx.beginPath();
+      ctx.arc(x, y, 24, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(124, 82, 54, .20)';
+      ctx.fill();
+      ctx.strokeStyle = riskColor(mk.risk);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // 罐印（圆）
+      ctx.beginPath();
+      ctx.arc(x, y, 18, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(110, 40, 60, .55)';
+      ctx.fill();
+      ctx.strokeStyle = ink(info.level);
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      // 时间/层级文字
+      ctx.fillStyle = '#3a2e22';
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(mk.name + '·' + m.minutes + '分', x, y + 34);
+    });
+  }
+  draw();
+
+  const resWrap = document.createElement('div');
+  resWrap.className = 'cup-sim-result';
+  resWrap.innerHTML = '<b>' + m.minutes + ' 分钟 · ' + escapeHtml(info.title) + '</b><br><span class="' + (info.level === 'danger' ? 'cup-bad' : info.level === 'warn' ? 'cup-mid' : 'cup-ok') + '">' + escapeHtml(info.verdict) + '</span><br>' + escapeHtml(info.desc);
+  wrap.appendChild(resWrap);
+
+  // 施罐点与风险明细
+  const detail = document.createElement('div');
+  detail.className = 'cup-block';
+  detail.innerHTML = '<h3>施罐点明细</h3>';
+  const rows = document.createElement('div');
+  rows.className = 'cup-canvas-legend';
+  (m.canvas && m.canvas.marks ? m.canvas.marks : []).forEach((mk, i) => {
+    rows.innerHTML += '<span><i class="' + (mk.risk === '低' ? 'g' : mk.risk === '中' ? 'm' : 'b') + '"></i>' + escapeHtml(mk.name) + '（' + escapeHtml(mk.part) + ' · 风险' + escapeHtml(mk.risk) + '）</span>';
+  });
+  if (!marks.length) rows.innerHTML += '<span>无</span>';
+  detail.appendChild(rows);
+  wrap.appendChild(detail);
+
+  const warn = cuppingBlock('cup-warn', '<h3>安全底线与下一步建议</h3><p>本步为交互模拟，罐印仅供示意，不替代真实诊疗。火罐、刺络拔罐、药罐、针罐等须由专业医护操作；出现水疱、破溃、红肿热痛加重或全身不适，应立即停止并就医。' + (info.level === 'danger' ? '<b>本案风险高：</b>应立即起罐并评估，水疱/破溃需就医处理。' : info.level === 'warn' ? '<b>本案需观察：</b>建议减低负压/时长，留罐后勿搓揉、保暖。' : '<b>本案常规：</b>起罐后保暖，潮红一般 3–7 天吸收。')) + '</p>';
   wrap.appendChild(warn);
 
   const row = document.createElement('div');
