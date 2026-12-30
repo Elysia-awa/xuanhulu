@@ -2174,7 +2174,15 @@ const state = {
   acuScenarioPoint: '',     // 针灸情境选中的穴位
   acuScenarioTech: '',      // 针灸情境选中的手法
   acuScenarioAnswered: false,
-};
+
+  // 拔罐疗法模块
+  cuppingMode: 'home',   // home / methods / safety / quiz
+  cuppingQuiz: null,     // 拔罐小测当前题目
+  cuppingSim: null,      // 模拟留罐：{ minutes, running, done }
+
+  // 手动拔罐模块
+  cuppingManual: null,   // { step, point, tool, suction, minutes, done, result }
+}
 
 /* ---------- 工具函数 ---------- */
 function $(id) { return document.getElementById(id); }
@@ -2190,7 +2198,7 @@ function createButton(text, className, onclick) {
 }
 
 /* ---------- 屏幕切换 ---------- */
-const screens = ['menu', 'cases', 'diagnose', 'syndromes', 'prescription', 'result', 'library', 'mnemonics', 'additions', 'herbexam', 'acu', 'practice'];
+const screens = ['menu', 'cases', 'diagnose', 'syndromes', 'prescription', 'result', 'library', 'mnemonics', 'additions', 'herbexam', 'acu', 'practice', 'cupping'];
 
 function showScreen(name) {
   state.screen = name;
@@ -2231,6 +2239,9 @@ function initMenu() {
   const practiceBtn = createButton('问诊针灸实践', 'menu-btn', () => {
     openPractice();
   });
+  const cuppingBtn = createButton('拔罐疗法', 'menu-btn', () => {
+    openCupping();
+  });
   const resetBtn = createButton('重置进度', 'menu-btn danger', () => {
     state.finishedCases = [];
     renderCaseList();
@@ -2243,6 +2254,7 @@ function initMenu() {
   grid.appendChild(herbBtn);
   grid.appendChild(acuBtn);
   grid.appendChild(practiceBtn);
+  grid.appendChild(cuppingBtn);
   grid.appendChild(resetBtn);
 }
 
@@ -6787,6 +6799,632 @@ function answerAcuScenario() {
   renderPractice();
 }
 
+/* ---------- 拔罐疗法 ---------- */
+const CUPPING_TYPES = [
+  { name: '玻璃罐', feature: '透明，便于观察局部充血、罐印与皮肤反应；口径多样，火罐、抽气罐均可使用。', use: '临床最常用的罐具之一，可做留罐、走罐、闪罐、留针拔罐等。', note: '罐口需光滑无裂痕，避免烫伤；闪火法注意酒精用量与罐口温度。' },
+  { name: '竹罐', feature: '轻巧、取材方便，可煮药液后作药罐使用。', use: '药罐、留罐；多用于需药液辅助的病证。', note: '竹壁有裂口、毛刺或受潮发霉不可用；煮罐时防烫伤，须由专业机构操作。' },
+  { name: '陶瓷罐', feature: '罐壁较厚、吸力较大，保温较好。', use: '留罐、闪罐等常规罐法。', note: '较重、易碎，需防摔防磕；罐口边缘烫伤风险相对较高。' },
+  { name: '抽气罐', feature: '靠抽气形成负压，无明火，负压可调，相对安全。', use: '家庭及护理常用，留罐、走罐均可。', note: '负压不可过大，留罐期间仍需观察皮肤；皮肤过敏、破溃处不宜。' },
+  { name: '硅胶罐', feature: '柔软、弹性好，负压温和，便于在皮肤上滑动。', use: '走罐、推拿辅助或体弱人群使用。', note: '吸力较弱，需配合润滑剂；皮肤破损、感染处不可用。' },
+  { name: '兽角罐', feature: '古代最早的拔罐器具，由兽角制成。', use: '历史沿革，现代基本不用。', note: '仅作了解：现代已被玻璃罐、抽气罐等取代，无实际使用价值。' },
+];
+
+const CUPPING_METHODS = [
+  { name: '留罐法', summary: '将罐具吸附于施术部位，静置留罐 10–15 分钟。', detail: '最常用的罐法。用闪火法或抽气法将罐吸附于选定穴位或部位，静置留罐，成人一般 10–15 分钟，儿童、年老体弱者 5–10 分钟，以皮肤潮红或充血、不起水疱为度。', use: '风寒湿痹、颈肩腰背痛、胃脘痛、泄泻、咳嗽等病证的辅助调理。', caution: '皮肤破溃、过敏、水肿、静脉曲张处不宜；留罐过久易起水疱、破溃。' },
+  { name: '走罐法', summary: '罐吸附后涂润滑剂，沿肌肉/经络来回推拉至潮红。', detail: '先在施术部位涂凡士林、刮痧油等润滑剂，将罐吸上后，一手扶住罐体、略倾斜，在肌肉丰厚处或经络循行方向往返推拉，至皮肤潮红或出痧为度，一般 5–10 次。', use: '腰背、大腿等肌肉丰厚、面积较大的部位，用于风寒湿痹、腰腿痛等。', caution: '骨突处、皮肤薄处、破溃处、毛发多处不宜；手法由轻到重，避免推破皮肤。' },
+  { name: '闪罐法', summary: '反复拔上即取下，反复多次至局部潮红。', detail: '罐具吸上后随即取下，再拔再取，反复多次，至局部皮肤潮红为度。动作轻快，避免罐口烫伤皮肤。', use: '局部麻木、风湿痹痛、面瘫恢复期（面部须专业操作）等，以及不耐长时间留罐者。', caution: '面部、眼周等敏感部位必须由专业人员操作；动作要快，防止烫伤。' },
+  { name: '刺络拔罐', summary: '皮肤点刺出血后再拔罐，属医疗操作。', detail: '皮肤严格消毒后，用三棱针或皮肤针在病变局部或穴位点刺微出血，再将罐吸附，留罐 5–10 分钟。必须由执业医师在无菌条件下进行。', use: '急性扭挫伤瘀血、带状疱疹后遗神经痛、痤疮、部分实热证等。', caution: '凝血功能障碍、服用抗凝药、血小板减少、贫血、糖尿病、孕期等禁用；须用一次性器具，严防感染。' },
+  { name: '留针拔罐', summary: '针刺得气后留针，再在针柄处拔罐。', detail: '在针刺穴位留针，以针柄为中心将罐吸附，留罐 10 分钟左右后起罐、起针。须由专业人员操作，注意防止弯针、滞针。', use: '顽固性痹痛、面瘫后遗症等需针罐配合的病证。', caution: '须无菌操作，自行不可尝试；针具、罐具消毒要到位。' },
+  { name: '药罐', summary: '竹罐浸药液煮沸后吸拔，药液与负压并用。', detail: '将竹罐置于配制好的药液中煮数分钟，取出、甩干，待温度适宜后迅速吸拔于穴位或部位；药方须辨证，温度要事先测试。', use: '风寒湿痹、慢性劳损等需药液辅助的病证。', caution: '防烫伤、防药液过敏；皮肤破溃、孕妇、儿童慎用；须由专业机构操作。' },
+];
+
+const CUPPING_STEPS = [
+  { title: '评估与沟通', text: '询问病史、过敏史、是否孕期、是否服用抗凝药，检查皮肤是否完整；解释罐印属负压所致、会逐渐吸收，取得知情同意。' },
+  { title: '选穴与选罐', text: '辨证选穴，选口径合适、罐口光滑无破损的罐具；胸腹壁薄处、骨突明显处用较小罐、轻负压，或直接避开。' },
+  { title: '体位与环境', text: '取舒适、能坚持的体位（坐位、俯卧或仰卧），充分暴露施术部位并注意保暖；过饥、过饱、醉酒、大汗、过劳后暂缓。' },
+  { title: '清洁与润滑', text: '清洁皮肤；留罐、闪罐一般无需润滑，走罐须均匀涂抹润滑剂；再次检查罐口有无裂痕、边缘是否温热。' },
+  { title: '拔罐', text: '可用闪火法、抽气法或闪罐法。动作稳、准、快，避免烫伤；负压以患者能承受为度，不必追求大吸力。' },
+  { title: '留罐观察', text: '留置 10–15 分钟（儿童、体弱者 5–10 分钟），全程观察皮肤颜色与患者反应；出现剧痛、灼热、头晕、心慌、恶心，立即停止。' },
+  { title: '起罐', text: '一手扶罐，另一手按压罐口旁皮肤使空气透入，罐具自然脱落，不可硬拔；观察皮肤，用消毒棉球清洁局部。' },
+  { title: '护理与记录', text: '局部潮红、紫红一般 3–7 天吸收；起罐后注意保暖，避免立即洗冷水澡、吹风受凉。记录部位、时间、罐印与反应；出现水疱、破溃按皮肤破损处理，防感染，必要时就医。' },
+];
+
+const CUPPING_PRESCRIPTIONS = [
+  { condition: '感冒（风寒束表）', syndrome: '恶寒重、发热轻、无汗、头身痛', method: '留罐 / 闪罐（可配走罐）', points: ['大椎', '风门', '肺俞', '风池'], note: '颈后、上背部可走罐至皮肤潮红；风热感冒或高热不退应及时就医，不宜仅靠拔罐。' },
+  { condition: '感冒（风热犯表）', syndrome: '发热重、微恶风、咽痛、口渴', method: '留罐（可于大椎穴点刺后拔罐，须专业操作）', points: ['大椎', '曲池', '合谷', '肺俞'], note: '点刺放血须严格消毒；有出血倾向、孕期禁用。' },
+  { condition: '咳嗽（痰湿阻肺）', syndrome: '咳痰白黏、胸闷、倦怠', method: '留罐', points: ['肺俞', '中府', '膻中', '丰隆', '足三里'], note: '膻中、中府处胸壁较薄，宜小罐、轻负压；咳痰黄稠、发热者需就医。' },
+  { condition: '哮喘（寒饮伏肺）', syndrome: '喘息、痰白清稀、遇寒加重', method: '留罐 / 闪罐', points: ['定喘', '肺俞', '风门', '膻中', '肾俞'], note: '多用于缓解期或辅助调理；哮喘急性发作出现喘促不能平卧，应立即急救，不可用拔罐替代平喘药。' },
+  { condition: '胃脘痛（寒邪客胃 / 脾胃虚寒）', syndrome: '胃冷痛、喜温喜按、食少便溏', method: '留罐', points: ['中脘', '脾俞', '胃俞', '足三里', '内关'], note: '虚寒者留罐不宜过久，可配合温和灸；上腹剧痛、呕血黑便须立即就医。' },
+  { condition: '胃脘痛（肝气犯胃）', syndrome: '胃脘胀痛、胁肋不舒、情志诱发', method: '留罐 / 走罐', points: ['中脘', '期门', '肝俞', '脾俞', '太冲'], note: '期门、章门处胸壁薄，宜小罐轻吸；注意情志疏导。' },
+  { condition: '泄泻（寒湿困脾 / 脾虚）', syndrome: '大便清稀、腹痛肠鸣、食少', method: '留罐', points: ['天枢', '中脘', '脾俞', '胃俞', '大肠俞', '足三里'], note: '神阙（肚脐）皮肤薄凹、易感染，一般不直接留罐；腹泻伴脱水、高热、脓血便须就医。' },
+  { condition: '便秘（实热 / 气滞）', syndrome: '大便干结、腹胀、口苦', method: '留罐 / 走罐（腹部宜轻柔）', points: ['天枢', '大横', '支沟', '足三里', '大肠俞'], note: '腹部走罐手法轻、时间短；孕妇禁用腹部及腰骶部拔罐。' },
+  { condition: '失眠（心脾两虚）', syndrome: '入睡难、多梦、神疲食少', method: '留罐 / 闪罐', points: ['心俞', '脾俞', '肾俞', '内关', '三阴交', '足三里'], note: '体虚者轻吸、短留；拔罐仅为辅助，长期失眠应查找原因。' },
+  { condition: '头痛（风寒 / 肝阳上亢）', syndrome: '头胀痛、遇风加重或头晕头痛', method: '留罐 / 走罐（以颈肩、上背为主）', points: ['风池', '大椎', '肩井', '肝俞', '胆俞', '太冲'], note: '头面部一般不宜拔罐；风池、肩井处神经血管丰富，需轻柔、避让骨突；突发剧痛伴呕吐、肢体麻木立即就医。' },
+  { condition: '颈肩痛 / 颈椎病（风寒湿 / 劳损）', syndrome: '颈肩酸痛、活动受限、遇寒加重', method: '留罐 / 走罐 / 闪罐', points: ['大椎', '肩井', '肩中俞', '肩外俞', '天宗', '阿是穴'], note: '肩井为孕妇禁用穴；走罐须涂润滑剂，避开骨突与皮肤破损处。' },
+  { condition: '肩周炎（风寒湿 / 瘀滞）', syndrome: '肩臂疼痛、抬举不利、遇寒加重', method: '留罐 / 走罐 / 闪罐', points: ['肩髃', '肩髎', '肩贞', '臑俞', '天宗', '曲池', '阿是穴'], note: '拔罐后应配合肩关节主动功能锻炼；局部红肿发热、感染时禁拔。' },
+  { condition: '腰痛（寒湿 / 瘀血 / 肾虚）', syndrome: '腰脊冷痛、遇寒或劳后加重', method: '走罐 + 留罐 / 闪罐', points: ['肾俞', '大肠俞', '腰阳关', '命门', '委中', '阿是穴'], note: '急性腰扭伤先排查骨折、椎间盘突出；孕妇腰骶部禁拔；肾虚者轻吸短留，不必追求深罐印。' },
+  { condition: '落枕（寒凝血瘀）', syndrome: '颈项强痛、转侧不利', method: '留罐 / 走罐', points: ['大椎', '肩井', '天柱', '阿是穴', '后溪'], note: '肩井孕妇禁用；颈前甲状腺区、头面五官不宜拔罐。' },
+  { condition: '痛经（寒凝血瘀）', syndrome: '经行腹痛、得热痛减、经血有块', method: '留罐（经前及经期慎用，须专业人员辨证操作）', points: ['关元', '气海', '肾俞', '次髎', '地机', '三阴交'], note: '孕妇及经量过多者禁用；关元、气海、三阴交为孕期慎用/禁用穴，腹部及腰骶部禁拔。' },
+  { condition: '痹证（风寒湿痹）', syndrome: '关节疼痛、屈伸不利、遇阴雨加重', method: '留罐 / 走罐 / 药罐', points: ['病变局部阿是穴', '肩髃', '曲池', '阳陵泉', '足三里', '肾俞'], note: '局部红肿热痛（热痹）或皮肤破溃处不宜拔罐；药罐须专业机构操作，防烫伤与过敏。' },
+];
+
+const CUPPING_CONTRA_ABS = [
+  '皮肤破溃、感染、湿疹、烧伤、急性软组织损伤红肿期、手术瘢痕未愈等局部皮肤不完整处。',
+  '有活动性出血、凝血功能障碍（如血友病）、血小板明显减少，或正在服用抗凝、抗血小板药物者。',
+  '孕妇的腹部、腰骶部及乳房部位；经期经量过多者下腹部及腰骶部。',
+  '颈前甲状腺区、大血管浅表处、心前区、头面五官、眼周、口唇、鼻尖、耳廓、乳头、外生殖器、肛周、脐中（神阙）等敏感或血管丰富部位。',
+  '恶性肿瘤局部、骨肿瘤、骨结核、严重骨质疏松等骨质异常部位。',
+  '高热、抽搐、严重心衰、肾衰、肝硬化腹水、严重水肿、极度虚弱、精神障碍不能配合者。',
+  '醉酒、过饥、过饱、大汗淋漓、过度疲劳时暂缓，待身体恢复后再评估。',
+];
+
+const CUPPING_CONTRA_REL = [
+  '儿童、老年人、体质虚弱者：宜小罐、轻吸、短留（5–10 分钟），全程看护，不宜强吸。',
+  '糖尿病、末梢神经病变或皮肤感觉减退者：烫伤、起疱、感染风险高，慎用或不用。',
+  '皮肤薄、过敏体质、静脉曲张、水肿者：易破皮、起疱，需避开或改用温和方式。',
+  '发热、感染性疾病或原因不明的疼痛期间：应先就医查明原因，不建议自行拔罐。',
+  '拔罐后 3–7 天内局部有罐印淤青属常见反应；不宜在同处反复拔罐，也不宜立即冷水澡、剧烈运动或用力搓揉。',
+  '拔罐后出现小水疱：保持清洁干燥、避免摩擦，多可自行吸收；较大水疱、破溃、红肿热痛加重应及时就医处理。',
+];
+
+const CUPPING_MYTHS = [
+  { myth: '罐印越深，说明湿气越重、排毒越多。', fact: '罐印本质是负压使局部毛细血管扩张、充血，甚至少量红细胞渗出形成的瘀点瘀斑。深浅主要与负压大小、留罐时间、皮肤厚薄、年龄、血管脆性等有关，不能当作“排毒/湿气”的读数，更不是越深越好。' },
+  { myth: '拔罐时间越长，效果越好。', fact: '成人留罐一般 10–15 分钟，儿童、年老体弱者 5–10 分钟。超时容易起水疱、破溃、感染；以皮肤潮红或充血、不起水疱为度。' },
+  { myth: '拔罐能包治百病，可以替代药物和急救。', fact: '拔罐是中医外治辅助手段，可用于部分痛证、痹证、胃肠不适等的辅助调理，不能替代药物治疗、急救和规范诊疗；慢病用药不可自行停减。' },
+  { myth: '哪里痛就拔哪里，越痛越要拔。', fact: '需辨证选穴，避开大血管、神经浅表处、骨突和皮肤破损；急性损伤早期、原因不明的剧痛应先就医明确诊断，不可只靠拔罐。' },
+];
+
+const CUPPING_TRIVIA = [
+  { q: '成人采用留罐法时，常规留罐时间一般为？', options: ['10–15 分钟', '1–3 分钟', '30–45 分钟', '1–2 小时'], explain: '成人留罐一般为 10–15 分钟，儿童、年老体弱者 5–10 分钟；以皮肤潮红或充血为度，不宜起水疱。' },
+  { q: '以下哪种情况不宜拔罐？', options: ['小腿湿疹破溃处', '恶寒无汗的风寒感冒初起', '久坐后肩背酸胀', '受凉后胃脘冷痛'], explain: '皮肤破溃、感染、湿疹处不宜拔罐；其余几项在辨证后可由专业人员进行辅助拔罐。' },
+  { q: '罐印紫黑就代表体内“湿气重、排毒多”，这种说法对吗？', options: ['不对：罐印深浅与负压大小、留罐时间、皮肤厚薄和血管脆性等有关', '对：颜色越深说明毒越多', '对：必须拔到发黑才算有效', '对：罐印越深说明罐具越好'], explain: '罐印是负压导致的局部充血、瘀血，并非“排毒”指标；不是越深越好，更不该追求起水疱。' },
+  { q: '起罐时的正确做法是？', options: ['一手扶罐，另一手按压罐口旁皮肤让空气进入，罐具自然脱落', '抓住罐体用力硬拔下来', '让患者自己拍打罐体使其掉落', '用剪刀剪开罐口放气'], explain: '起罐应让空气透入罐内、自然脱落；硬拔、拍打、剪开都会损伤皮肤，造成疼痛或破溃。' },
+  { q: '孕妇哪些部位通常不宜拔罐？', options: ['腹部、腰骶部及乳房', '手背', '足背', '小腿外侧'], explain: '孕妇腹部、腰骶部及乳房部位不宜拔罐；合谷、三阴交、肩井、关元、气海等穴孕期慎用或禁用。' },
+  { q: '拔罐后局部出现小水疱，以下处理哪项更妥当？', options: ['保持局部清洁干燥、避免摩擦，小水疱多可自行吸收；水疱较大或破溃应及时就医处理', '用针随意挑破挤干', '立即在原处再次拔罐', '用刺激性药酒用力揉搓'], explain: '小水疱注意保护创面、预防感染；大水疱或糖尿病等愈合能力差者应尽快就医，不可自行挑破。' },
+  { q: '拔罐后，下列哪种做法更合适？', options: ['注意保暖，避免立即洗冷水澡、吹风受凉或剧烈运动', '马上冲冷水澡提神', '立刻进行剧烈运动', '用力搓揉罐印部位'], explain: '起罐后毛孔开张、局部充血，应保暖休息、让淤血自然吸收；同部位不宜连续反复拔罐。' },
+  { q: '以下哪类人群不宜拔罐？', options: ['有活动性出血、凝血功能障碍或正在服用抗凝药者', '偶受风寒、恶寒无汗的壮年', '久坐后肩颈僵硬者', '运动后腰背酸胀者'], explain: '凝血异常或抗凝治疗者拔罐易出血、形成大片瘀斑或血肿，应先咨询医生，不宜自行拔罐。' },
+  { q: '走罐法最常用于下列哪类部位？', options: ['面积较大、肌肉丰厚的腰背、大腿等部位', '眼周、口唇', '鼻尖、耳廓', '皮肤破溃处'], explain: '走罐需涂抹润滑剂，沿肌肉丰厚或经络循行推拉；眼周、口唇、鼻尖、耳廓、骨突、破溃处均不宜。' },
+  { q: '关于刺络拔罐（放血拔罐），下列说法正确的是？', options: ['属医疗操作，须由执业医师在严格消毒下进行；凝血障碍、服抗凝药者禁用', '可在家用针自行放血后拔罐', '所有人均可随意使用', '效果与消毒无关'], explain: '刺络拔罐属医疗操作，必须严格无菌，凝血功能障碍、服用抗凝药、孕期、糖尿病感觉减退者等禁用，不可自行尝试。' },
+];
+
+const CUPPING_SIM_INFO = {
+  5: { title: '淡红 / 潮红 · 正常反应', cls: 'ok', verdict: '在安全留罐范围内（偏短）。', desc: '体质较弱、儿童、老人或皮肤敏感者常用 5–10 分钟。以皮肤潮红、不起水疱为度。' },
+  10: { title: '潮红至紫红 · 常规留罐', cls: 'ok', verdict: '处于成人常规留罐范围（10–15 分钟）。', desc: '罐印深浅与负压大小、留罐时间、皮肤厚薄、血管脆性有关，并非“越深排毒越多”。' },
+  15: { title: '紫红偏暗 · 常规上限', cls: 'warn', verdict: '已达成人常规留罐时间的上限，需密切观察。', desc: '儿童、年老体弱、皮肤敏感者应缩短至 5–10 分钟；留罐不是越久越有效，出现灼痛应立即起罐。' },
+  20: { title: '深紫 · 超时（水疱 / 破溃风险）', cls: 'danger', verdict: '超过常规留罐上限，应避免！', desc: '留罐过久易出现水疱、破皮、感染，甚至加重局部损伤；水疱处理不及时可继发感染。本模拟仅作警示。' },
+};
+
+function cuppingPickOptions(correct, pool, count) {
+  const opts = [correct];
+  const uniq = [];
+  (pool || []).forEach((v) => { if (v !== correct && uniq.indexOf(v) < 0) uniq.push(v); });
+  shuffleArr(uniq);
+  for (let i = 0; i < uniq.length && opts.length < count; i++) opts.push(uniq[i]);
+  shuffleArr(opts);
+  return opts;
+}
+
+function makeCuppingQuiz() {
+  const kind = Math.floor(Math.random() * 4);
+  if (kind === 0) {
+    const p = CUPPING_PRESCRIPTIONS[Math.floor(Math.random() * CUPPING_PRESCRIPTIONS.length)];
+    const correct = p.points.join('、');
+    const opts = cuppingPickOptions(correct, CUPPING_PRESCRIPTIONS.map((x) => x.points.join('、')), 4);
+    return {
+      type: 'prescription',
+      q: '「' + p.condition + '」（' + p.syndrome + '）常用拔罐处方的主穴/部位是？',
+      options: opts, answer: opts.indexOf(correct),
+      explain: p.condition + '：常用 ' + p.method + '，取 ' + correct + '。' + p.note,
+      answered: false, picked: null,
+    };
+  }
+  if (kind === 1) {
+    const m = CUPPING_METHODS[Math.floor(Math.random() * CUPPING_METHODS.length)];
+    const opts = cuppingPickOptions(m.summary, CUPPING_METHODS.map((x) => x.summary), 4);
+    return {
+      type: 'method',
+      q: '「' + m.name + '」的操作特点是？',
+      options: opts, answer: opts.indexOf(m.summary),
+      explain: m.name + '：' + m.detail,
+      answered: false, picked: null,
+    };
+  }
+  if (kind === 2) {
+    const m = CUPPING_METHODS[Math.floor(Math.random() * CUPPING_METHODS.length)];
+    const opts = cuppingPickOptions(m.name, CUPPING_METHODS.map((x) => x.name), 4);
+    return {
+      type: 'methodName',
+      q: '“' + m.summary + '”描述的是哪种罐法？',
+      options: opts, answer: opts.indexOf(m.name),
+      explain: m.name + '：' + m.detail,
+      answered: false, picked: null,
+    };
+  }
+  const t = CUPPING_TRIVIA[Math.floor(Math.random() * CUPPING_TRIVIA.length)];
+  const opts = shuffleArr(t.options.slice());
+  return {
+    type: 'trivia',
+    q: t.q, options: opts, answer: opts.indexOf(t.options[0]),
+    explain: t.explain, answered: false, picked: null,
+  };
+}
+
+var cuppingSimTimer = null;
+var cuppingManualTimer = null;
+
+function openCupping() {
+  if (cuppingSimTimer) { clearTimeout(cuppingSimTimer); cuppingSimTimer = null; }
+  if (cuppingManualTimer) { clearTimeout(cuppingManualTimer); cuppingManualTimer = null; }
+  state.cuppingMode = 'home';
+  state.cuppingQuiz = null;
+  state.cuppingSim = null;
+  renderCupping();
+  showScreen('cupping');
+}
+
+function renderCupping() {
+  const box = $('cupping-content');
+  if (!box) return;
+  box.innerHTML = '';
+  const bar = document.createElement('div');
+  bar.className = 'he-toolbar';
+  const tabs = [
+    ['home', '辨证施罐'],
+    ['methods', '罐法与操作'],
+    ['safety', '禁忌与护理'],
+    ['quiz', '拔罐小测'],
+    ['manual', '手动拔罐'],
+  ];
+  tabs.forEach((pair) => {
+    const mode = pair[0], label = pair[1];
+    const b = document.createElement('button');
+    b.className = 'he-tab' + (state.cuppingMode === mode ? ' active' : '');
+    b.textContent = label;
+    b.addEventListener('click', () => {
+      if (state.cuppingMode === mode) return;
+      if (cuppingSimTimer) { clearTimeout(cuppingSimTimer); cuppingSimTimer = null; }
+      if (cuppingManualTimer) { clearTimeout(cuppingManualTimer); cuppingManualTimer = null; }
+      state.cuppingSim = null;
+      state.cuppingMode = mode;
+      if (mode === 'quiz') state.cuppingQuiz = makeCuppingQuiz();
+      state.cuppingManual = null;
+      renderCupping();
+    });
+    bar.appendChild(b);
+  });
+  box.appendChild(bar);
+
+  if (state.cuppingMode === 'home') renderCuppingHome(box);
+  else if (state.cuppingMode === 'methods') renderCuppingMethods(box);
+  else if (state.cuppingMode === 'safety') renderCuppingSafety(box);
+  else if (state.cuppingMode === 'manual') renderCuppingManual(box);
+  else renderCuppingQuiz(box);
+}
+
+function cuppingBlock(cls, html) {
+  const div = document.createElement('div');
+  div.className = 'cup-block' + (cls ? ' ' + cls : '');
+  div.innerHTML = html;
+  return div;
+}
+
+function renderCuppingHome(box) {
+  box.appendChild(cuppingBlock('', '<h3>拔罐疗法 · 辨证施罐</h3><p>拔罐是以罐具吸附体表，通过负压刺激经络腧穴与局部组织的中医外治法，常与针刺、艾灸、推拿配合。临证以「辨证选穴、辨病选罐、因人因部位定负压与留罐时间」为要。以下为常见病证的辅助调理思路，须由专业人员操作。</p><p>辨证要点：寒证、痛证、瘀证、湿证多用留罐、走罐、闪罐；热证实证可在专业操作下配合刺络拔罐；虚证、体弱者宜轻吸、短留，或改用闪罐、温和灸等。</p>'));
+
+  box.appendChild(cuppingBlock('cup-ok', '<h3>记住三条底线</h3><p>① <b>罐印不是越深越好</b>：罐印多为负压导致的局部充血、瘀血，不能用来衡量“排毒多少”。<br>② <b>不是人人能拔</b>：皮肤破溃感染、出血倾向/抗凝治疗、孕妇腹腰骶部等不宜或禁用。<br>③ <b>不替代诊疗</b>：急危重症、持续或原因不明的疼痛/发热应及时就医；火罐、刺络拔罐、药罐、针罐须由专业医护操作。</p>'));
+
+  const wrap = document.createElement('div');
+  wrap.className = 'library-block';
+  wrap.innerHTML = '<h3>常见病证 · 辨证施罐速查</h3><p>下方“罐法”为常用选择；临床须结合皮肤状况、耐受度与禁忌证调整，切勿自行照搬。</p>';
+  const tableWrap = document.createElement('div');
+  tableWrap.className = 'he-table';
+  let html = '<table><thead><tr><th>病证（证型）</th><th>常用罐法</th><th>常用部位 / 穴位</th><th>备注</th></tr></thead><tbody>';
+  CUPPING_PRESCRIPTIONS.forEach((p) => {
+    html += '<tr><td><b>' + escapeHtml(p.condition) + '</b><br><span style="color:var(--ink-light);font-size:13px;">' + escapeHtml(p.syndrome) + '</span></td>';
+    html += '<td>' + escapeHtml(p.method) + '</td>';
+    html += '<td>' + escapeHtml(p.points.join('、')) + '</td>';
+    html += '<td>' + escapeHtml(p.note) + '</td></tr>';
+  });
+  html += '</tbody></table>';
+  tableWrap.innerHTML = html;
+  wrap.appendChild(tableWrap);
+  box.appendChild(wrap);
+
+  box.appendChild(cuppingBlock('', '<h3>配穴原则</h3><p>局部取穴（阿是穴、病痛局部）＋循经取穴＋辨证取穴（背俞穴、募穴、原穴、络穴等）。肌肉丰厚处可留罐或走罐；胸腹壁薄、骨突明显、神经血管浅表处宜小罐、轻吸、短留或直接避开。</p>'));
+}
+
+function renderCuppingMethods(box) {
+  const toolsBlock = cuppingBlock('', '<h3>常用罐具</h3>');
+  const toolsGrid = document.createElement('div');
+  toolsGrid.className = 'cup-grid';
+  CUPPING_TYPES.forEach((t) => {
+    toolsGrid.innerHTML += '<div class="cup-card"><h4>' + escapeHtml(t.name) + '</h4>' +
+      '<p><b>特点：</b>' + escapeHtml(t.feature) + '</p>' +
+      '<p><b>适用：</b>' + escapeHtml(t.use) + '</p>' +
+      '<p><b>注意：</b>' + escapeHtml(t.note) + '</p></div>';
+  });
+  toolsBlock.appendChild(toolsGrid);
+  box.appendChild(toolsBlock);
+
+  const methodBlock = cuppingBlock('', '<h3>常用罐法</h3>');
+  const methodGrid = document.createElement('div');
+  methodGrid.className = 'cup-grid';
+  CUPPING_METHODS.forEach((m) => {
+    methodGrid.innerHTML += '<div class="cup-card"><h4>' + escapeHtml(m.name) +
+      (m.name === '刺络拔罐' || m.name === '留针拔罐' || m.name === '药罐' ? '<span class="cup-badge">须专业人员操作</span>' : '') +
+      '</h4>' +
+      '<p><b>要点：</b>' + escapeHtml(m.summary) + '</p>' +
+      '<p><b>操作：</b>' + escapeHtml(m.detail) + '</p>' +
+      '<p><b>适用：</b>' + escapeHtml(m.use) + '</p>' +
+      '<p><b>注意：</b>' + escapeHtml(m.caution) + '</p></div>';
+  });
+  methodBlock.appendChild(methodGrid);
+  box.appendChild(methodBlock);
+
+  const stepBlock = cuppingBlock('', '<h3>操作流程（规范要点）</h3>');
+  const ol = document.createElement('ol');
+  ol.className = 'cup-step-list';
+  CUPPING_STEPS.forEach((s, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="cup-step-num">' + (i + 1) + '</span><div><b>' + escapeHtml(s.title) + '</b>' + escapeHtml(s.text) + '</div>';
+    ol.appendChild(li);
+  });
+  stepBlock.appendChild(ol);
+  box.appendChild(stepBlock);
+
+  const sim = document.createElement('div');
+  sim.className = 'cup-sim';
+  const cur = state.cuppingSim;
+  sim.innerHTML = '<h3>模拟留罐 · 罐印观察小实验</h3><p style="font-size:14px;color:var(--ink-light);line-height:1.8;">选择留罐时间（分钟），点击「开始留罐」，看看皮肤反应有什么不同。模拟为示意，真实罐印受负压、皮肤厚薄、血管脆性等多种因素影响。</p>';
+
+  const times = document.createElement('div');
+  times.className = 'cup-sim-times';
+  [5, 10, 15, 20].forEach((min) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cup-time-btn' + (cur && cur.minutes === min ? ' active' : '');
+    b.textContent = min + ' 分钟';
+    b.disabled = !!(cur && cur.running);
+    b.addEventListener('click', () => {
+      state.cuppingSim = { minutes: min, running: false, done: false };
+      renderCupping();
+    });
+    times.appendChild(b);
+  });
+  const startBtn = document.createElement('button');
+  startBtn.type = 'button';
+  startBtn.className = 'cup-time-btn';
+  startBtn.style.borderColor = 'var(--accent-deep)';
+  startBtn.textContent = cur && cur.running ? '留罐中…' : '▶ 开始留罐（模拟）';
+  startBtn.disabled = !!(cur && cur.running);
+  startBtn.addEventListener('click', () => startCuppingSim());
+  times.appendChild(startBtn);
+  sim.appendChild(times);
+
+  const stage = document.createElement('div');
+  stage.className = 'cup-sim-stage';
+  const mark = document.createElement('div');
+  let markCls = 'cup-mark';
+  let markText = '待开始';
+  if (cur && cur.running) { markCls += ' is-running'; markText = '留罐中'; }
+  else if (cur && cur.done) { markCls += ' min' + cur.minutes; markText = cur.minutes + ' 分钟'; }
+  mark.className = markCls;
+  mark.textContent = markText;
+
+  const res = document.createElement('div');
+  res.className = 'cup-sim-result';
+  if (cur && cur.running) {
+    res.innerHTML = '<b>留罐中……</b><br>成人常规留罐 10–15 分钟，儿童、年老体弱者 5–10 分钟；留罐期间应观察皮肤与患者反应。';
+  } else if (cur && cur.done) {
+    const info = CUPPING_SIM_INFO[cur.minutes];
+    res.innerHTML = '<b>' + cur.minutes + ' 分钟 · ' + escapeHtml(info.title) + '</b><br><span class="' + info.cls + '">' + escapeHtml(info.verdict) + '</span><br>' + escapeHtml(info.desc);
+  } else {
+    res.innerHTML = '<b>尚未开始</b><br>先选一个时长，再看罐印示意：<div class="cup-legend"><span><i class="cup-dot c5"></i>淡红/潮红</span><span><i class="cup-dot c10"></i>潮红至紫红</span><span><i class="cup-dot c15"></i>紫红偏暗</span><span><i class="cup-dot c20"></i>深紫/水疱示意</span></div>';
+  }
+  stage.appendChild(mark);
+  stage.appendChild(res);
+  sim.appendChild(stage);
+  box.appendChild(sim);
+
+  box.appendChild(cuppingBlock('cup-ok', '<h3>起罐与护理要点</h3><p>起罐：一手扶罐，另一手按压罐口旁皮肤，让空气进入，罐具自然脱落，<b>不可硬拔</b>。起罐后局部潮红、紫红多属常见反应，一般 3–7 天逐渐吸收；注意保暖，避免立即洗冷水澡、吹风受凉或用力搓揉。若出现水疱、破溃，保持清洁、避免摩擦，必要时就医处理。</p>'));
+}
+
+function startCuppingSim() {
+  if (!state.cuppingSim || !state.cuppingSim.minutes) { toast('先选择留罐时长，再开始模拟。'); return; }
+  if (state.cuppingSim.running) return;
+  if (cuppingSimTimer) clearTimeout(cuppingSimTimer);
+  const minutes = state.cuppingSim.minutes;
+  state.cuppingSim = { minutes: minutes, running: true, done: false };
+  renderCupping();
+  cuppingSimTimer = setTimeout(() => {
+    cuppingSimTimer = null;
+    if (!state.cuppingSim || !state.cuppingSim.running) return;
+    state.cuppingSim.running = false;
+    state.cuppingSim.done = true;
+    if (state.screen === 'cupping' && state.cuppingMode === 'methods') renderCupping();
+  }, 1600);
+}
+
+function renderCuppingSafety(box) {
+  const absBlock = cuppingBlock('cup-warn', '<h3>不宜或禁止拔罐的情况</h3>');
+  const absUl = document.createElement('ul');
+  CUPPING_CONTRA_ABS.forEach((t) => { const li = document.createElement('li'); li.textContent = t; absUl.appendChild(li); });
+  absBlock.appendChild(absUl);
+  box.appendChild(absBlock);
+
+  const relBlock = cuppingBlock('', '<h3>慎用与注意事项</h3>');
+  const relUl = document.createElement('ul');
+  CUPPING_CONTRA_REL.forEach((t) => { const li = document.createElement('li'); li.textContent = t; relUl.appendChild(li); });
+  relBlock.appendChild(relUl);
+  box.appendChild(relBlock);
+
+  const mythBlock = cuppingBlock('', '<h3>常见误区</h3>');
+  CUPPING_MYTHS.forEach((m) => {
+    mythBlock.innerHTML += '<div class="cup-quote"><b>误区：</b>' + escapeHtml(m.myth) + '<br><b>正解：</b>' + escapeHtml(m.fact) + '</div>';
+  });
+  box.appendChild(mythBlock);
+
+  box.appendChild(cuppingBlock('cup-warn', '<h3>出现这些情况，立即停止并就医</h3><p>留罐中若出现剧烈疼痛、灼热感、头晕、心慌、恶心、面色苍白、出冷汗，应立即起罐，让患者平卧休息，必要时呼叫急救。起罐后若出现较大水疱、破溃、红肿热痛加重或发热，应保护创面、避免自行挑破，及时就医。</p>'));
+}
+
+function renderCuppingQuiz(box) {
+  const q = state.cuppingQuiz;
+  if (!q) { state.cuppingQuiz = makeCuppingQuiz(); renderCupping(); return; }
+  const wrap = document.createElement('div');
+  wrap.className = 'mn-quiz';
+  const h = document.createElement('h3');
+  h.textContent = '拔罐小测';
+  wrap.appendChild(h);
+
+  const qdiv = document.createElement('div');
+  qdiv.className = 'q-comp';
+  qdiv.textContent = q.q;
+  wrap.appendChild(qdiv);
+
+  const optList = document.createElement('div');
+  optList.className = 'opt-list';
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'mn-opt';
+    if (q.answered) {
+      if (i === q.answer) btn.classList.add('correct');
+      else if (i === q.picked) btn.classList.add('wrong');
+    }
+    btn.textContent = opt;
+    btn.addEventListener('click', () => answerCuppingQuiz(i));
+    optList.appendChild(btn);
+  });
+  wrap.appendChild(optList);
+
+  const note = document.createElement('div');
+  note.className = 'mn-quiz-note' + (q.answered ? (q.picked === q.answer ? ' ok' : ' bad') : '');
+  note.textContent = q.answered
+    ? (q.picked === q.answer ? '✓ 答对了！' : '✗ 再想想。') + q.explain
+    : '点击选项作答，答后给出解析。';
+  wrap.appendChild(note);
+
+  if (q.answered) wrap.appendChild(createButton('下一题', 'menu-btn', () => { state.cuppingQuiz = makeCuppingQuiz(); renderCupping(); }));
+  box.appendChild(wrap);
+}
+
+function answerCuppingQuiz(picked) {
+  const q = state.cuppingQuiz;
+  if (!q || q.answered) return;
+  q.answered = true;
+  q.picked = picked;
+  renderCupping();
+}
+
+/* ---------- 手动拔罐（交互模拟，非真实操作） ---------- */
+
+const CUPPING_PARTS = [
+  { name: '肩背', note: '肌肉丰厚，常用于风寒湿痹、肩颈痛', risk: '低', good: true },
+  { name: '腰骶', note: '腰为肾之府，常用于腰腿痛', risk: '低', good: true },
+  { name: '腹部', note: '中脘、天枢等；壁薄，需轻吸短留', risk: '中', good: false },
+  { name: '四肢', note: '肌肉或脂肪较厚处可走罐', risk: '中', good: true },
+  { name: '骨突/皮肤薄处', note: '骨突明显、皮肤薄、血管浅表，不宜强吸', risk: '高', good: false },
+];
+
+function openCuppingManual() {
+  if (cuppingManualTimer) { clearTimeout(cuppingManualTimer); cuppingManualTimer = null; }
+  state.cuppingManual = { step: 'part', point: null, tool: null, suction: 'medium', minutes: 10, done: false, result: null };
+  renderCupping();
+}
+
+function renderCuppingManual(box) {
+  const m = state.cuppingManual;
+  if (!m) { state.cuppingManual = { step: 'part', point: null, tool: null, suction: 'medium', minutes: 10, done: false, result: null }; renderCupping(); return; }
+
+  const wrap = document.createElement('div');
+  wrap.className = 'cup-manual';
+
+  if (m.step === 'part') renderCuppingManualStep1(wrap, m);
+  else if (m.step === 'tool') renderCuppingManualStep2(wrap, m);
+  else if (m.step === 'time') renderCuppingManualStep3(wrap, m);
+  else if (m.step === 'apply') renderCuppingManualStep4(wrap, m);
+  else renderCuppingManualStep5(wrap, m);
+  box.appendChild(wrap);
+}
+
+function cuppingManualNav(wrap, prev, next) {
+  const row = document.createElement('div');
+  row.className = 'btn-row cup-nav';
+  if (prev) row.appendChild(createButton(prev.label, 'menu-btn', prev.fn));
+  if (next) row.appendChild(createButton(next.label, 'menu-btn primary', next.fn));
+  wrap.appendChild(row);
+}
+
+function renderCuppingManualStep1(wrap, m) {
+  const blk = cuppingBlock('', '<h3>手动拔罐 · 第 1 步：选择施罐部位</h3><p style="font-size:14px;">模拟选择施罐部位。部位不同，皮肤厚薄、血管深浅不同，罐印与耐受度也会有差异。请按真实操作习惯评估，切勿照搬至患者。</p>');
+  wrap.appendChild(blk);
+  const grid = document.createElement('div');
+  grid.className = 'cup-grid';
+  CUPPING_PARTS.forEach((p) => {
+    const card = document.createElement('div');
+    card.className = 'cup-card';
+    const riskCls = p.risk === '低' ? 'cup-badge-ok' : (p.risk === '中' ? 'cup-badge-mid' : 'cup-badge-bad');
+    card.innerHTML = '<h4>' + escapeHtml(p.name) + '<span class="' + riskCls + '">风险 ' + p.risk + '</span></h4>' +
+      '<p>' + escapeHtml(p.note) + '</p>';
+    card.addEventListener('click', () => {
+      m.point = p.name;
+      m.result = null;
+      if (cuppingManualTimer) { clearTimeout(cuppingManualTimer); cuppingManualTimer = null; }
+      m.step = 'tool';
+      renderCupping();
+    });
+    grid.appendChild(card);
+  });
+  wrap.appendChild(grid);
+  cuppingManualNav(wrap, null, { label: '下一步：选罐具 →', fn: function () { m.step = 'tool'; renderCupping(); } });
+}
+
+function renderCuppingManualStep2(wrap, m) {
+  const blk = cuppingBlock('', '<h3>手动拔罐 · 第 2 步：选择罐具</h3><p style="font-size:14px;">已选部位：<b>' + escapeHtml(m.point) + '</b>。选择罐具。家庭与教学常用抽气罐，火罐须由专业医护操作。</p>');
+  wrap.appendChild(blk);
+  const tools = [
+    { name: '玻璃罐', note: '透明，便于观察罐印；火罐、抽气均可，需防烫' },
+    { name: '抽气罐', note: '无明火、负压可调，相对安全，适合教学与家庭' },
+    { name: '硅胶罐', note: '负压温和、柔软，适合体弱者与走罐' },
+    { name: '竹罐', note: '多用于药罐，须由专业机构操作' },
+  ];
+  const grid = document.createElement('div');
+  grid.className = 'cup-grid';
+  tools.forEach((t) => {
+    const card = document.createElement('div');
+    card.className = 'cup-card';
+    card.innerHTML = '<h4>' + escapeHtml(t.name) + '</h4><p>' + escapeHtml(t.note) + '</p>';
+    card.addEventListener('click', () => {
+      m.tool = t.name;
+      m.step = 'time';
+      renderCupping();
+    });
+    grid.appendChild(card);
+  });
+  wrap.appendChild(grid);
+  cuppingManualNav(wrap, { label: '← 上一步', fn: function () { m.step = 'part'; renderCupping(); } }, { label: '下一步：负压与时长 →', fn: function () { m.step = 'time'; renderCupping(); } });
+}
+
+function renderCuppingManualStep3(wrap, m) {
+  const blk = cuppingBlock('', '<h3>手动拔罐 · 第 3 步：负压与留罐时长</h3><p style="font-size:14px;">已选罐具：<b>' + escapeHtml(m.tool) + '</b>。调节负压与留罐时长。负压越大、留罐越久，罐印越深，水疱与损伤风险越高。</p>');
+  wrap.appendChild(blk);
+
+  const sucWrap = document.createElement('div');
+  sucWrap.className = 'cup-block';
+  sucWrap.innerHTML = '<h3>负压</h3>';
+  const sucRow = document.createElement('div');
+  sucRow.className = 'cup-chips';
+  [['light', '轻'], ['medium', '中'], ['heavy', '重']].forEach((pair) => {
+    const id = pair[0], label = pair[1];
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cup-chip' + (m.suction === id ? ' active' : '');
+    b.textContent = label + (id === 'light' ? '吸' : id === 'medium' ? '吸' : '吸');
+    b.addEventListener('click', () => { m.suction = id; renderCupping(); });
+    sucRow.appendChild(b);
+  });
+  sucWrap.appendChild(sucRow);
+  wrap.appendChild(sucWrap);
+
+  const minWrap = document.createElement('div');
+  minWrap.className = 'cup-block';
+  minWrap.innerHTML = '<h3>留罐时长（分钟）</h3>';
+  const minRow = document.createElement('div');
+  minRow.className = 'cup-chips';
+  [5, 10, 15, 20].forEach((min) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cup-chip' + (m.minutes === min ? ' active' : '');
+    b.textContent = min + ' 分';
+    b.addEventListener('click', () => { m.minutes = min; renderCupping(); });
+    minRow.appendChild(b);
+  });
+  minWrap.appendChild(minRow);
+  wrap.appendChild(minWrap);
+
+  const warn = cuppingBlock('cup-warn', '<h3>提示</h3><p>成人常规留罐 10–15 分钟，儿童、年老体弱者 5–10 分钟；留罐 20 分钟以上、重负压、皮肤薄处均属高风险，仅用于演示警示。</p>');
+  wrap.appendChild(warn);
+
+  cuppingManualNav(wrap, { label: '← 上一步', fn: function () { m.step = 'tool'; renderCupping(); } }, { label: '下一步：开始拔罐 →', fn: function () { m.step = 'apply'; renderCupping(); } });
+}
+
+function renderCuppingManualStep4(wrap, m) {
+  const blk = cuppingBlock('', '<h3>手动拔罐 · 第 4 步：吸附与留罐</h3><p style="font-size:14px;">部位：<b>' + escapeHtml(m.point) + '</b>，罐具：<b>' + escapeHtml(m.tool) + '</b>，负压：<b>' + (m.suction === 'light' ? '轻吸' : m.suction === 'medium' ? '中吸' : '重吸') + '</b>，留罐：<b>' + m.minutes + ' 分钟</b>。</p>');
+  wrap.appendChild(blk);
+
+  const stage = document.createElement('div');
+  stage.className = 'cup-sim-stage';
+  const mark = document.createElement('div');
+  mark.className = 'cup-mark is-running';
+  mark.textContent = '吸附留罐中…';
+  stage.appendChild(mark);
+  const res = document.createElement('div');
+  res.className = 'cup-sim-result';
+  res.innerHTML = '<b>留罐进行中…</b><br>留罐期间应观察局部与全身反应；若出现灼痛、头晕、心慌等应立即起罐。';
+  stage.appendChild(res);
+  wrap.appendChild(stage);
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'menu-btn primary cup-start-btn';
+  btn.textContent = m.done ? '重新拔罐' : '▶ 吸附并开始留罐';
+  btn.addEventListener('click', () => {
+    if (cuppingManualTimer) clearTimeout(cuppingManualTimer);
+    m.done = false;
+    m.step = 'apply';
+    renderCupping();
+    cuppingManualTimer = setTimeout(() => {
+      cuppingManualTimer = null;
+      if (!state.cuppingManual || state.cuppingManual.step !== 'apply') return;
+      state.cuppingManual.done = true;
+      state.cuppingManual.result = cuppingManualJudge(state.cuppingManual);
+      state.cuppingManual.step = 'done';
+      if (state.screen === 'cupping' && state.cuppingMode === 'manual') renderCupping();
+    }, 1500);
+  });
+  wrap.appendChild(btn);
+}
+
+function cuppingManualJudge(m) {
+  const heavy = m.suction === 'heavy';
+  const highMin = m.minutes >= 20;
+  const riskyPart = m.point === '骨突/皮肤薄处' || m.point === '腹部';
+  const score = (heavy ? 3 : m.suction === 'medium' ? 2 : 1) + (m.minutes === 5 ? 1 : m.minutes === 10 ? 2 : m.minutes === 15 ? 3 : 4) + (riskyPart ? 2 : 0);
+  if (score >= 9) {
+    return { level: 'danger', title: '深紫 · 超时/水疱风险', verdict: '罐印深紫、超时，易起水疱、破溃、感染，必须避免。', desc: '重负压、长留罐叠加皮肤薄或高风险部位，易造成局部损伤。应立即起罐，出现水疱或破溃需保持清洁、避免自行挑破，必要时就医处理。' };
+  }
+  if (score >= 6) {
+    return { level: 'warn', title: '紫红偏暗 · 偏强', verdict: '罐印紫红偏暗，接近常规留罐上限，需密切观察。', desc: '留罐偏长或负压偏强。建议缩短时长、降低负压，儿童、年老体弱及皮肤敏感者应控制在 5–10 分钟。' };
+  }
+  return { level: 'safe', title: '淡红至潮红 · 常规', verdict: '罐印淡红至潮红，属常规留罐反应。', desc: '留罐时间与负压在常规范围内。起罐后局部潮红一般 3–7 天逐渐吸收，注意保暖、避免立即洗冷水澡与用力搓揉。' };
+}
+
+function renderCuppingManualStep5(wrap, m) {
+  const info = m.result || { level: 'safe', title: '淡红至潮红 · 常规', verdict: '罐印淡红至潮红，属常规留罐反应。', desc: '请按操作流程起罐。' };
+  const blk = cuppingBlock('', '<h3>手动拔罐 · 第 5 步：起罐与罐印</h3><p style="font-size:14px;">已吸附并留罐 <b>' + m.minutes + ' 分钟</b>。模拟起罐，查看罐印与护理提示。</p>');
+  wrap.appendChild(blk);
+
+  const stage = document.createElement('div');
+  stage.className = 'cup-sim-stage';
+  const mark = document.createElement('div');
+  mark.className = 'cup-mark min' + m.minutes + (info.level === 'danger' ? ' danger' : info.level === 'warn' ? ' warn' : '');
+  mark.textContent = m.minutes + ' 分钟';
+  stage.appendChild(mark);
+  const res = document.createElement('div');
+  res.className = 'cup-sim-result';
+  res.innerHTML = '<b>' + m.minutes + ' 分钟 · ' + escapeHtml(info.title) + '</b><br><span class="' + (info.level === 'danger' ? 'cup-bad' : info.level === 'warn' ? 'cup-mid' : 'cup-ok') + '">' + escapeHtml(info.verdict) + '</span><br>' + escapeHtml(info.desc);
+  stage.appendChild(res);
+  wrap.appendChild(stage);
+
+  const warn = cuppingBlock('cup-warn', '<h3>安全底线</h3><p>本步为交互模拟，罐印仅供示意，不替代真实诊疗。火罐、刺络拔罐、药罐、针罐等须由专业医护操作；出现水疱、破溃、红肿热痛加重或全身不适，应立即停止并就医。</p>');
+  wrap.appendChild(warn);
+
+  const row = document.createElement('div');
+  row.className = 'btn-row';
+  row.appendChild(createButton('重新拔罐', 'menu-btn', () => openCuppingManual()));
+  row.appendChild(createButton('返回辨证施罐', 'menu-btn', () => { state.cuppingMode = 'home'; renderCupping(); }));
+  wrap.appendChild(row);
+}
+
 /* ---------- 提示条 ---------- */
 let toastTimer = null;
 function toast(msg) {
@@ -6852,6 +7490,11 @@ document.addEventListener('DOMContentLoaded', () => {
   $('herbexam-back').addEventListener('click', () => showScreen('menu'));
   $('acu-back').addEventListener('click', () => showScreen('menu'));
   $('practice-back').addEventListener('click', () => showScreen('menu'));
+  $('cupping-back').addEventListener('click', () => {
+    if (cuppingSimTimer) { clearTimeout(cuppingSimTimer); cuppingSimTimer = null; }
+    if (cuppingManualTimer) { clearTimeout(cuppingManualTimer); cuppingManualTimer = null; }
+    showScreen('menu');
+  });
   const herbSearch = $('herb-search');
   if (herbSearch) {
     herbSearch.addEventListener('input', () => {
